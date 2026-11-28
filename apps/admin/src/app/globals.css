@@ -868,6 +868,26 @@ code {
   color: #fff;
   border-color: var(--ink);
 }
+/* Onglets en liens (commandes en cours / historique, lot 27). */
+.filters a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+}
+.filters a[aria-current='page'] {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+tr.selected td {
+  background: var(--surface-2, #f4f4f5);
+}
 .steps3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

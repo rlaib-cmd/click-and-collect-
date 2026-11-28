@@ -134,6 +134,20 @@ const revenue = (sql: Sql) =>
   sql`((o.payment_method = 'online' and o.status in ${sql(REVENUE_STATUSES)})
        or (o.payment_method = 'on_site' and o.status = 'completed'))`;
 
+/** Recherche de l'historique : numéro exact, ou nom, e-mail, téléphone du client. */
+function orderSearch(sql: Sql, search: string) {
+  const text = search.trim();
+  const like = `%${text.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  const digits = text.replace(/[\s.+-]/g, '');
+  const byNumber = /^\d{1,9}$/.test(digits) ? sql`or o.number = ${Number(digits)}` : sql``;
+  // Téléphone : chiffres seuls, sans le 0 initial (06… et +336… se retrouvent).
+  const byPhone = /^\d{4,}$/.test(digits)
+    ? sql`or regexp_replace(c.phone, '[^0-9]', '', 'g') like ${`%${digits.replace(/^0/, '')}%`}`
+    : sql``;
+  return sql`and (c.name ilike ${like} or c.email ilike ${like} or c.phone ilike ${like}
+    ${byNumber} ${byPhone})`;
+}
+
 const toStaff = (r: {
   id: string;
   email: string;
@@ -201,6 +215,17 @@ export interface AdminStore {
       restaurantId?: string | undefined;
       statuses?: readonly string[] | undefined;
       since?: Date | undefined;
+      /**
+       * Historique (lot 27) : numéro de commande (chiffres seuls), nom, e-mail ou téléphone du
+       * client (chiffres du numéro, espaces ignorés).
+       */
+      search?: string | undefined;
+      /** Commandes passées dans [from, to[. */
+      from?: Date | undefined;
+      to?: Date | undefined;
+      /** `recent` : plus récentes d'abord (historique) ; sinon par heure prévue (tableau). */
+      sort?: 'recent' | 'estimated' | undefined;
+      offset?: number | undefined;
       limit: number;
     },
   ): Promise<OrderListItem[]>;
@@ -401,8 +426,11 @@ export function createPostgresAdminStore(sql: Sql): AdminStore {
           ${f.restaurantId ? sql`and o.restaurant_id = ${f.restaurantId}` : sql``}
           ${f.statuses && f.statuses.length > 0 ? sql`and o.status in ${sql(f.statuses)}` : sql``}
           ${f.since ? sql`and o.created_at >= ${f.since}` : sql``}
-        order by o.estimated_at asc
-        limit ${f.limit}`;
+          ${f.from ? sql`and o.created_at >= ${f.from}` : sql``}
+          ${f.to ? sql`and o.created_at < ${f.to}` : sql``}
+          ${f.search ? orderSearch(sql, f.search) : sql``}
+        order by ${f.sort === 'recent' ? sql`o.created_at desc, o.number desc` : sql`o.estimated_at asc`}
+        limit ${f.limit} offset ${f.offset ?? 0}`;
       return rows.map((r) => ({
         id: r.id,
         number: r.number,

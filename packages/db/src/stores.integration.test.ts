@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { createPostgresAdminStore } from './admin';
 import { createSql } from './client';
 import { createPostgresRestaurantStore } from './restaurants';
 import { createPostgresTenantStore } from './tenants';
@@ -129,5 +130,49 @@ describe.skipIf(!url)('RestaurantStore Postgres : fiches (lot 27)', () => {
                 1000, 0, 0, 1000, 'lot27-commande-1')`;
     expect(await store.remove(TENANT, created.id)).toBe('has_orders');
     expect(await store.findById(TENANT, created.id)).not.toBeNull();
+  });
+
+  it('historique des commandes : recherche, période, pages, sans autre enseigne', async () => {
+    const admin = createPostgresAdminStore(sql);
+    await sql`insert into public.tenants (id, name, subdomain, splash360_id)
+              values (${TENANT}, 'Lot 27', 'essai-lot27', 'S360-LOT27') on conflict do nothing`;
+    const resto = await store.create(TENANT, { ...input, splash360Id: 'S360-R-LOT27-3' });
+    if (resto === 'conflict') throw new Error('conflit inattendu');
+    const people = [
+      ['Zoé Historique', 'zoe.lot27@example.fr', '+33 6 11 22 33 27'],
+      ['Yann Historique', 'yann.lot27@example.fr', '0677889927'],
+    ] as const;
+    for (const [i, [name, email, phone]] of people.entries()) {
+      const [customer] = await sql<{ id: string }[]>`
+        insert into public.customers (tenant_id, name, email, phone)
+        values (${TENANT}, ${name}, ${email}, ${phone}) returning id`;
+      await sql`insert into public.orders (tenant_id, restaurant_id, customer_id, number, mode, status,
+                  estimated_at, subtotal_cents, delivery_fee_cents, service_fee_cents, total_cents,
+                  idempotency_key, created_at)
+                values (${TENANT}, ${resto.id}, ${customer?.id ?? null}, ${2700 + i}, 'pickup',
+                  ${i === 0 ? 'completed' : 'refunded'}, now(), 1000, 0, 0, 1000,
+                  ${`lot27-historique-${i}`}, ${new Date(Date.UTC(2026, 10, 20 + i, 12))})`;
+    }
+    const list = (f: Partial<Parameters<typeof admin.listOrders>[1]>) =>
+      admin.listOrders(TENANT, { limit: 10, sort: 'recent', restaurantId: resto.id, ...f });
+    expect((await list({})).map((o) => o.number)).toEqual([2701, 2700]);
+    expect((await list({ search: '2700' })).map((o) => o.number)).toEqual([2700]);
+    expect((await list({ search: 'yann' })).map((o) => o.number)).toEqual([2701]);
+    expect((await list({ search: '06 11 22 33 27' })).map((o) => o.number)).toEqual([2700]);
+    expect((await list({ search: 'zoe.lot27@' })).map((o) => o.number)).toEqual([2700]);
+    expect((await list({ search: '100%_' })).map((o) => o.number)).toEqual([]);
+    expect((await list({ statuses: ['refunded'] })).map((o) => o.number)).toEqual([2701]);
+    expect(
+      (
+        await list({
+          from: new Date(Date.UTC(2026, 10, 21)),
+          to: new Date(Date.UTC(2026, 10, 22)),
+        })
+      ).map((o) => o.number),
+    ).toEqual([2701]);
+    expect((await list({ limit: 1, offset: 1 })).map((o) => o.number)).toEqual([2700]);
+    expect(
+      await admin.listOrders(OTHER, { limit: 10, sort: 'recent', search: 'Historique' }),
+    ).toEqual([]);
   });
 });

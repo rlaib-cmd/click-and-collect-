@@ -8,6 +8,21 @@ import type {
 } from '@splash360/db';
 import type { StoredOrder } from './memory-ordering';
 
+/** Même recherche que la version Postgres : numéro exact, nom, e-mail ou chiffres du téléphone. */
+function matchesSearch(o: StoredOrder, search: string): boolean {
+  const text = search.trim().toLowerCase();
+  const digits = text.replace(/[\s.+-]/g, '');
+  if (/^\d{1,9}$/.test(digits) && o.number === Number(digits)) return true;
+  if (
+    /^\d{4,}$/.test(digits) &&
+    o.customer.phone.replace(/\D/g, '').includes(digits.replace(/^0/, ''))
+  )
+    return true;
+  return [o.customer.name, o.customer.email ?? '', o.customer.phone].some((v) =>
+    v.toLowerCase().includes(text),
+  );
+}
+
 /** Version en mémoire de `AdminStore` pour les tests de routes (la version Postgres a ses propres tests). */
 export function createMemoryAdminStore(input: {
   staff: (StaffUser & { authUserId?: string })[];
@@ -140,8 +155,17 @@ export function createMemoryAdminStore(input: {
             (o) =>
               o.tenantId === tenantId &&
               (!f.restaurantId || o.restaurantId === f.restaurantId) &&
-              (!f.statuses?.length || f.statuses.includes(o.status)),
+              (!f.statuses?.length || f.statuses.includes(o.status)) &&
+              (!f.from || o.createdAt >= f.from.toISOString()) &&
+              (!f.to || o.createdAt < f.to.toISOString()) &&
+              (!f.search || matchesSearch(o, f.search)),
           )
+          .sort((a, b) =>
+            f.sort === 'recent'
+              ? b.createdAt.localeCompare(a.createdAt) || b.number - a.number
+              : a.estimatedAt.localeCompare(b.estimatedAt),
+          )
+          .slice(f.offset ?? 0, (f.offset ?? 0) + f.limit)
           .map((o) => ({
             id: o.id,
             number: o.number,

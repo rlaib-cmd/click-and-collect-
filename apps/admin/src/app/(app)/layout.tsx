@@ -89,7 +89,10 @@ function Shell({ children }: { children: ReactNode }) {
           ) : null}
           {items.map((n) => (
             <li key={n.href}>
-              <Link href={n.href} aria-current={path === n.href ? 'page' : undefined}>
+              <Link
+                href={n.href}
+                aria-current={path === n.href || path.startsWith(`${n.href}/`) ? 'page' : undefined}
+              >
                 <Icon name={n.icon} />
                 {n.label}
               </Link>

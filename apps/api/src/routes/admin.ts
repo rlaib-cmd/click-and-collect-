@@ -1,8 +1,10 @@
 import type { LoyaltyProvider, YoufidRegistry, YoufidStore } from '@splash360/api-loyalty';
 import { MenuUnavailableError, type MenuCache } from '@splash360/api-menu';
 import {
+  addDays,
   can,
   canAssignRole,
+  fromLocal,
   canEditRestaurantField,
   consentState,
   menuForMode,
@@ -20,6 +22,10 @@ import {
   restaurantCreateSchema,
   restaurantUpdateSchema,
   type AdminRestaurant,
+  type AdminOrder,
+  type AdminOrdersPage,
+  ORDER_HISTORY_PAGE,
+  ordersHistoryQuerySchema,
   legalSchema,
   pointsAdjustSchema,
   rewardCategoriesSchema,
@@ -640,20 +646,46 @@ export function adminRoutes(deps: AdminRoutesDeps) {
   });
 
   // ——— Commandes ———
+  // Tableau (par heure prévue, 200 au plus) ou historique (lot 27) : `sort=recent`, recherche
+  // `q`, période `from`/`to` (jours à l'heure de Paris), pages de 50 (`page`).
   app.get('/orders', async (c) => {
     const denied = allow(c, 'orders');
     if (denied) return denied;
     const statuses = c.req.query('status')?.split(',').filter(Boolean);
     const since = c.req.query('since');
+    const history = ordersHistoryQuerySchema.safeParse({
+      q: c.req.query('q') || undefined,
+      from: c.req.query('from') || undefined,
+      to: c.req.query('to') || undefined,
+      page: c.req.query('page') || undefined,
+      sort: c.req.query('sort') || undefined,
+    });
+    if (!history.success) return apiError(c, 'invalid_request', 'Recherche invalide');
+    const h = history.data;
+    const recent = h.sort === 'recent';
+    const pageSize = recent ? ORDER_HISTORY_PAGE : 200;
     const scope = restaurantScope(ctx(c));
-    const orders = await deps.admin.listOrders(tenantId(c), {
+    const found = await deps.admin.listOrders(tenantId(c), {
       restaurantId: scope ?? c.req.query('restaurantId'),
       statuses,
       since: since && !Number.isNaN(Date.parse(since)) ? new Date(since) : undefined,
-      limit: 200,
+      search: h.q,
+      from: h.from ? fromLocal(h.from, 0, 'Europe/Paris') : undefined,
+      to: h.to ? fromLocal(addDays(h.to, 1), 0, 'Europe/Paris') : undefined,
+      sort: recent ? 'recent' : 'estimated',
+      offset: recent ? (h.page ?? 0) * pageSize : 0,
+      // Une de plus : dit s'il reste une page.
+      limit: recent ? pageSize + 1 : pageSize,
     });
+    const body: AdminOrdersPage = {
+      orders: found.slice(0, pageSize).map((o) => ({
+        ...o,
+        status: o.status as AdminOrder['status'],
+      })),
+      hasMore: recent && found.length > pageSize,
+    };
     c.header('Cache-Control', 'no-store');
-    return c.json({ orders });
+    return c.json(body);
   });
 
   app.get('/orders/:id', async (c) => {

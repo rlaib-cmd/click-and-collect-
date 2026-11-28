@@ -174,6 +174,26 @@ export const adminOrderSchema = z.object({
   posPhase: posPhaseSchema.nullable().default(null),
 });
 
+/** Réponse de GET /v1/admin/orders ; `hasMore` : une page suivante existe (historique). */
+export const adminOrdersPageSchema = z.object({
+  orders: z.array(adminOrderSchema),
+  hasMore: z.boolean().default(false),
+});
+
+/** Taille d'une page de l'historique des commandes (lot 27). */
+export const ORDER_HISTORY_PAGE = 50;
+
+/** Filtres de l'historique : recherche, période (jours AAAA-MM-JJ), page, tri. */
+export const ordersHistoryQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(100).optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    page: z.coerce.number().int().min(0).max(10_000).optional(),
+    sort: z.enum(['recent', 'estimated']).optional(),
+  })
+  .refine((h) => !h.from || !h.to || h.from <= h.to, 'Période invalide');
+
 export const adminOrderDetailSchema = z.object({
   id: z.uuid(),
   number: z.number().int(),
@@ -464,6 +484,7 @@ export type AdminRestaurant = z.infer<typeof adminRestaurantSchema>;
 export type Splash360WebhookLog = z.infer<typeof splash360WebhookLogSchema>;
 export type AdminOrder = z.infer<typeof adminOrderSchema>;
 export type AdminOrderDetail = z.infer<typeof adminOrderDetailSchema>;
+export type AdminOrdersPage = z.infer<typeof adminOrdersPageSchema>;
 export type SettingsDto = z.infer<typeof settingsSchema>;
 export type AdminMenu = z.infer<typeof adminMenuSchema>;
 export type Dashboard = z.infer<typeof dashboardSchema>;
