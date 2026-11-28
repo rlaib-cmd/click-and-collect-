@@ -1,165 +1,187 @@
+import type { ProductDto } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CheckerBand, titleStyle } from '@/components/brand';
+import { useMenu, useRestaurants } from '@/api/hooks';
+import { CheckerBand } from '@/components/brand';
 import { OrderShortcuts } from '@/components/CurrentOrder';
 import { AmbassadorCard } from '@/components/AmbassadorCard';
 import { FeaturedProducts } from '@/components/FeaturedProducts';
+import { Icon } from '@/components/icons';
 import { FidelityCard, JoinCard } from '@/components/loyalty';
 import { TenantLogo } from '@/components/TenantLogo';
+import {
+  Card,
+  PrimaryButton,
+  SectionHeader,
+  cardBackground,
+  displayText,
+  pageBackground,
+  radius,
+  space,
+} from '@/components/ui';
 import { useCart } from '@/cart/CartProvider';
 import { farewellMessage } from '@/loyalty/account-deletion';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { tierProducts, useRewardCatalog } from '@/loyalty/rewards';
+import { heroProduct, homeRestaurant } from '@/menu/featured';
 import { useTenant } from '@/tenant/TenantProvider';
 
 const t = messages.loyalty;
 
-/** Accueil (lot 8) : commander en un geste, puis le club fidélité. */
+const goOrder = () => router.navigate({ pathname: '/commander', params: { mode: 'pickup' } });
+
+/**
+ * Accueil (proposition de design) : en-tête compact (logo, restaurant), produit à la une sur la
+ * couleur de l'enseigne, grand bouton « Commander », « Ma dernière commande », puis le club.
+ */
 export default function HomeScreen() {
-  const { config, palette, style, radii } = useTenant();
+  const { config, palette, style } = useTenant();
   const { program, member, farewell, dismissFarewell } = useLoyalty();
   const insets = useSafeAreaInsets();
-  const brand = style.header === 'brand';
   const club = program?.enabled ? program : null;
   const { cart } = useCart();
   const catalog = useRewardCatalog(cart);
+  const restaurants = useRestaurants();
+  const restaurant =
+    restaurants.data?.find((r) => r.id === cart.restaurantId) ??
+    restaurants.data?.find((r) => r.id === homeRestaurant(restaurants.data));
+  const menu = useMenu(restaurant?.id ?? '');
+  const hero = heroProduct(menu.data);
 
   return (
-    <ScrollView style={{ backgroundColor: palette.background }} contentContainerStyle={styles.page}>
+    <ScrollView
+      style={{ backgroundColor: pageBackground(palette) }}
+      contentContainerStyle={styles.page}
+    >
       <View
         style={[
-          styles.hero,
-          { paddingTop: insets.top + 8 },
-          brand
-            ? { backgroundColor: palette.primary }
-            : { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
+          styles.header,
+          { paddingTop: insets.top + space.md, backgroundColor: palette.background },
         ]}
       >
-        {brand && config.theme.logoUrl ? <TenantLogo size={36} wide /> : <TenantLogo size={48} />}
-        {!brand || !config.theme.logoUrl ? (
-          <Text
-            style={[styles.brandName, titleStyle(style), { color: palette.text }]}
-            accessibilityRole="header"
+        <View style={styles.headerLogo}>
+          {config.theme.logoUrl ? (
+            <TenantLogo size={38} wide />
+          ) : (
+            <View style={styles.headerName}>
+              <TenantLogo size={38} />
+              <Text
+                style={[styles.brandName, displayText(style), { color: palette.text }]}
+                accessibilityRole="header"
+              >
+                {config.tenant.name}
+              </Text>
+            </View>
+          )}
+        </View>
+        {restaurant ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={messages.home.restaurant(restaurant.name)}
+            onPress={() => router.navigate('/commander')}
+            style={styles.restaurant}
+            hitSlop={6}
           >
-            {config.tenant.name}
-          </Text>
+            <Icon name="pin" color={palette.text} size={18} />
+            <Text style={[styles.restaurantName, { color: palette.text }]} numberOfLines={1}>
+              {restaurant.name}
+            </Text>
+          </Pressable>
         ) : null}
       </View>
-      {brand ? <CheckerBand /> : null}
+
+      <Hero product={hero} />
 
       <View style={styles.content}>
+        <PrimaryButton
+          label={messages.home.order}
+          variant="ink"
+          onPress={() => router.navigate('/commander')}
+          style={styles.orderButton}
+        />
+
         {/* Compte tout juste supprimé (ADR 0028) : confirmation jusqu'à sa fermeture. */}
         {farewell ? (
-          <View
-            accessibilityRole="alert"
-            style={[
-              styles.farewell,
-              { backgroundColor: palette.surface, borderRadius: radii.card },
-            ]}
-          >
-            <Text style={{ color: palette.text, flex: 1, lineHeight: 20 }}>
-              {farewellMessage(farewell)}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={dismissFarewell} hitSlop={8}>
-              <Text style={{ color: palette.accent, fontWeight: '700' }}>
-                {messages.accountDeletion.dismiss}
+          <Card style={styles.farewell}>
+            <View accessibilityRole="alert" style={styles.farewellInner}>
+              <Text style={{ color: palette.text, flex: 1, lineHeight: 20 }}>
+                {farewellMessage(farewell)}
               </Text>
-            </Pressable>
-          </View>
-        ) : null}
-        {member ? (
-          <Text style={{ color: palette.textMuted, fontSize: 15 }}>{t.hello(member.name)}</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={dismissFarewell}
+                hitSlop={8}
+                style={styles.link}
+              >
+                <Text style={{ color: palette.accent, fontWeight: '700' }}>
+                  {messages.accountDeletion.dismiss}
+                </Text>
+              </Pressable>
+            </View>
+          </Card>
         ) : null}
 
         <OrderShortcuts />
 
-        <AmbassadorCard />
-
-        <View
-          style={[styles.order, { backgroundColor: palette.primary, borderRadius: radii.card + 6 }]}
-        >
-          <Text style={[styles.orderTitle, titleStyle(style), { color: palette.onPrimary }]}>
-            {t.orderOnline}
+        {member ? (
+          <Text style={[styles.hello, displayText(style), { color: palette.text }]}>
+            {t.hello(member.name)}
           </Text>
-          <Text style={{ color: palette.onPrimary, opacity: 0.85 }}>{t.orderHint}</Text>
-          <View style={styles.orderButtons}>
-            {(['pickup', 'delivery'] as const).map((mode) => (
-              <Pressable
-                key={mode}
-                accessibilityRole="button"
-                onPress={() => router.navigate({ pathname: '/commander', params: { mode } })}
-                style={[
-                  styles.orderButton,
-                  { borderRadius: radii.button, borderColor: palette.onPrimary },
-                  mode === 'pickup' ? { backgroundColor: palette.onPrimary } : null,
-                ]}
-              >
-                <Text
-                  style={{
-                    color: mode === 'pickup' ? palette.primary : palette.onPrimary,
-                    fontWeight: '800',
-                  }}
-                >
-                  {mode === 'pickup' ? t.pickup : t.delivery}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        ) : null}
+
+        <AmbassadorCard />
 
         {/* Photos des produits mis en avant par la marque, pour tous les visiteurs. */}
         <FeaturedProducts />
 
         {club ? (
           <>
-            <View style={styles.rowTitle}>
-              <Text style={[styles.h2, titleStyle(style), { color: palette.text }]}>
-                {t.rewardsTitle}
-              </Text>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.navigate('/avantages')}
-                style={styles.link}
-              >
-                <Text style={{ color: palette.accent, fontWeight: '700' }}>
-                  {messages.tabs.rewards} →
-                </Text>
-              </Pressable>
-            </View>
+            <SectionHeader
+              title={t.rewardsTitle}
+              action={messages.tabs.rewards}
+              onAction={() => router.navigate('/avantages')}
+            />
             <View style={styles.grid}>
-              {club.rewards.slice(0, 2).map((r) => (
-                <Pressable
-                  key={r.id}
-                  accessibilityRole="link"
-                  onPress={() => router.navigate('/avantages')}
-                  style={[
-                    styles.tile,
-                    { backgroundColor: palette.surface, borderRadius: radii.card },
-                  ]}
-                >
-                  {(() => {
-                    const photo =
-                      tierProducts(r, catalog).find((p) => p.imageUrl)?.imageUrl ?? null;
-                    return photo ? (
-                      <Image
-                        source={{ uri: photo }}
-                        style={[styles.tilePhoto, { borderRadius: radii.card - 4 }]}
-                        contentFit="cover"
-                        accessibilityIgnoresInvertColors
-                      />
-                    ) : null;
-                  })()}
-                  <Text style={[styles.tileName, titleStyle(style), { color: palette.text }]}>
-                    {r.name}
-                  </Text>
-                  <Text style={{ color: palette.textMuted, fontSize: 13 }}>
-                    {t.rewardCost(r.costPoints)}
-                  </Text>
-                </Pressable>
-              ))}
+              {club.rewards.slice(0, 2).map((r) => {
+                const photo = tierProducts(r, catalog).find((p) => p.imageUrl)?.imageUrl ?? null;
+                return (
+                  <Pressable
+                    key={r.id}
+                    accessibilityRole="link"
+                    onPress={() => router.navigate('/avantages')}
+                    style={({ pressed }) => [styles.tilePress, { opacity: pressed ? 0.8 : 1 }]}
+                  >
+                    <Card style={styles.tile}>
+                      <View style={[styles.tilePhotoBox, { backgroundColor: palette.background }]}>
+                        {photo ? (
+                          <Image
+                            source={{ uri: photo }}
+                            style={styles.tilePhoto}
+                            contentFit="contain"
+                            accessibilityIgnoresInvertColors
+                          />
+                        ) : (
+                          <Icon name="gift" color={palette.textMuted} size={40} />
+                        )}
+                        <View style={[styles.costChip, { backgroundColor: palette.primary }]}>
+                          <Text style={[styles.costText, { color: palette.onPrimary }]}>
+                            {t.rewardCost(r.costPoints)}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text
+                        style={[styles.tileName, displayText(style), { color: palette.text }]}
+                        numberOfLines={2}
+                      >
+                        {r.name}
+                      </Text>
+                    </Card>
+                  </Pressable>
+                );
+              })}
             </View>
           </>
         ) : null}
@@ -179,34 +201,111 @@ export default function HomeScreen() {
   );
 }
 
+/**
+ * Bloc à la une, pleine largeur, sur la couleur de l'enseigne : nom du produit en très grand et
+ * sa photo ; sans photo sur la carte, le nom de l'enseigne et sa signature.
+ */
+function Hero({ product }: { product: ProductDto | null }) {
+  const { config, palette, style } = useTenant();
+  const title = product?.name ?? config.tenant.name;
+  const long = title.length > 18;
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={product ? messages.home.hero(product.name) : messages.home.order}
+        onPress={goOrder}
+        style={[styles.hero, { backgroundColor: palette.primary }]}
+      >
+        <Text
+          style={[
+            styles.heroTitle,
+            displayText(style),
+            long ? styles.heroTitleLong : null,
+            { color: palette.onPrimary },
+          ]}
+          numberOfLines={3}
+        >
+          {title}
+        </Text>
+        {!product && config.theme.tagline ? (
+          <Text style={[styles.tagline, { color: palette.onPrimary }]}>{config.theme.tagline}</Text>
+        ) : null}
+        {product?.imageUrl ? (
+          <View style={[styles.heroPhotoBox, { backgroundColor: cardBackground(palette) }]}>
+            <Image
+              source={{ uri: product.imageUrl }}
+              style={styles.heroPhoto}
+              contentFit="contain"
+              accessibilityIgnoresInvertColors
+            />
+          </View>
+        ) : null}
+      </Pressable>
+      <CheckerBand />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  page: { paddingBottom: 32 },
-  farewell: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  hero: { alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingBottom: 10 },
-  brandName: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
+  page: { paddingBottom: space.xxl },
+  header: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.md,
+    gap: space.xs,
+  },
+  headerLogo: { alignItems: 'flex-start' },
+  headerName: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  brandName: { fontSize: 24, lineHeight: 30 },
+  restaurant: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  restaurantName: { fontSize: 16, fontWeight: '600', flexShrink: 1 },
+  hero: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.xl,
+    gap: space.md,
+  },
+  heroTitle: { fontSize: 64, lineHeight: 70 },
+  heroTitleLong: { fontSize: 50, lineHeight: 56 },
+  tagline: { fontSize: 17, fontWeight: '600' },
+  heroPhotoBox: {
+    height: 240,
+    borderRadius: radius.lg,
+    padding: space.md,
+    overflow: 'hidden',
+  },
+  heroPhoto: { width: '100%', height: '100%' },
   content: {
-    padding: 16,
-    paddingTop: 12,
-    gap: 14,
+    padding: space.lg,
+    gap: space.lg,
     maxWidth: 560,
     width: '100%',
     alignSelf: 'center',
   },
-  order: { padding: 18, gap: 8 },
-  orderTitle: { fontSize: 24, fontWeight: '900' },
-  orderButtons: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  orderButton: {
-    flex: 1,
-    minHeight: 48,
+  orderButton: { minHeight: 60 },
+  farewell: { padding: 14 },
+  farewellInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hello: { fontSize: 22, lineHeight: 28, marginTop: space.sm },
+  link: { minHeight: 44, justifyContent: 'center' },
+  grid: { flexDirection: 'row', gap: space.md },
+  tilePress: { flex: 1 },
+  tile: { flex: 1, padding: space.sm, gap: space.sm },
+  tilePhotoBox: {
+    aspectRatio: 1,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    overflow: 'hidden',
   },
-  rowTitle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  h2: { fontSize: 20, fontWeight: '800' },
-  link: { minHeight: 44, justifyContent: 'center' },
-  grid: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, padding: 10, gap: 4 },
-  tilePhoto: { width: '100%', aspectRatio: 4 / 3, marginBottom: 4 },
-  tileName: { fontSize: 17, fontWeight: '800' },
+  tilePhoto: { width: '88%', height: '88%' },
+  costChip: {
+    position: 'absolute',
+    top: space.sm,
+    left: space.sm,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  costText: { fontSize: 12, fontWeight: '800' },
+  tileName: { fontSize: 18, lineHeight: 23, paddingHorizontal: space.xs, paddingBottom: space.xs },
 });

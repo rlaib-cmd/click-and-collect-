@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPrice, formatSupplement } from './format';
+import { formatPrice, formatSupplement, initials } from './format';
 
 describe('affichage des prix', () => {
   it('formate en euros à la française', () => {
@@ -15,5 +15,14 @@ describe('affichage des prix', () => {
   it('affiche les suppléments payants seulement', () => {
     expect(formatSupplement(350)).toBe('+\u00a03,50\u00a0€');
     expect(formatSupplement(0)).toBeNull();
+  });
+});
+
+describe('initiales de l’avatar', () => {
+  it('prend la première lettre des deux premiers mots, en majuscules', () => {
+    expect(initials('Camille Leroy')).toBe('CL');
+    expect(initials('  élodie  ')).toBe('É');
+    expect(initials('Jean-Pierre Martin Dupont')).toBe('JP');
+    expect(initials('')).toBe('?');
   });
 });

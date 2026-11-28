@@ -1,6 +1,6 @@
 import type { MenuDto, ProductDto } from '@splash360/contracts';
 import { describe, expect, it } from 'vitest';
-import { featuredProducts, homeRestaurant } from './featured';
+import { featuredProducts, heroProduct, homeRestaurant } from './featured';
 
 const product = (id: string, featured: boolean, available = true): ProductDto => ({
   id,
@@ -46,5 +46,34 @@ describe('mise en avant sur l’accueil', () => {
     expect(homeRestaurant([r('x', 'paused')])).toBe('x');
     expect(homeRestaurant([])).toBeNull();
     expect(homeRestaurant(undefined)).toBeNull();
+  });
+
+  it('choisit le produit à la une : mis en avant avec photo, sinon le premier disponible avec photo', () => {
+    const photo = (p: ProductDto): ProductDto => ({ ...p, imageUrl: `https://img/${p.id}.png` });
+    const withPhotos: MenuDto = {
+      ...menu,
+      categories: [
+        {
+          id: 'a',
+          name: 'Burgers',
+          products: [product('smash', true), photo(product('classic', false))],
+        },
+        { id: 'b', name: 'Sides', products: [photo(product('wings', true))] },
+      ],
+    };
+    expect(heroProduct(withPhotos)?.id).toBe('wings');
+    const noFeatured: MenuDto = {
+      ...menu,
+      categories: [
+        {
+          id: 'a',
+          name: 'Burgers',
+          products: [photo(product('off', false, false)), photo(product('classic', false))],
+        },
+      ],
+    };
+    expect(heroProduct(noFeatured)?.id).toBe('classic');
+    expect(heroProduct(menu)).toBeNull();
+    expect(heroProduct(undefined)).toBeNull();
   });
 });

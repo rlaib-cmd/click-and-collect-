@@ -3,208 +3,216 @@ import { messages } from '@splash360/i18n';
 import { router, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAmbassador, useRestaurants } from '@/api/hooks';
 import { AmbassadorAccountSection } from '@/ambassador/AmbassadorAccountSection';
-import { CheckerBand, titleStyle } from '@/components/brand';
-import { Icon, type IconName } from '@/components/icons';
+import { useCart } from '@/cart/CartProvider';
+import { type IconName } from '@/components/icons';
 import { JoinForm } from '@/components/JoinForm';
 import { TAB_BAR_CLEARANCE } from '@/components/layout';
-import { TenantLogo } from '@/components/TenantLogo';
+import {
+  Card,
+  ListRow,
+  ScreenTitle,
+  displayText,
+  onInk,
+  pageBackground,
+  radius,
+  space,
+} from '@/components/ui';
+import { initials } from '@/lib/format';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
+import { homeRestaurant } from '@/menu/featured';
 import { proximitySupported } from '@/proximity/geofence';
 import { useTenant } from '@/tenant/TenantProvider';
 
 const t = messages.account;
 
-/** Mon compte (lot 11) : profil et points, commandes, codes promo, moyens de paiement, aide. */
+interface Row {
+  readonly icon: IconName;
+  readonly title: string;
+  readonly subtitle?: string | null;
+  readonly href: Href;
+}
+
+/**
+ * Mon compte (proposition de design) : avatar et prénom, coordonnées, restaurant, notifications,
+ * puis commandes, codes promo, moyens de paiement, informations ; déconnexion et suppression.
+ */
 export default function AccountScreen() {
-  const { palette, style, radii } = useTenant();
+  const { palette, style } = useTenant();
   const { enabled, member, logout } = useLoyalty();
   const insets = useSafeAreaInsets();
-  const brand = style.header === 'brand';
+  const { cart } = useCart();
+  const restaurants = useRestaurants();
+  const ambassador = useAmbassador();
+  const restaurant =
+    restaurants.data?.find((r) => r.id === cart.restaurantId) ??
+    restaurants.data?.find((r) => r.id === homeRestaurant(restaurants.data));
 
-  const rows: readonly { icon: IconName; title: string; hint: string; href: Href }[] = [
+  const profile: readonly Row[] = member
+    ? [
+        {
+          icon: 'user',
+          title: t.contact,
+          subtitle: messages.profile.menuHint,
+          href: '/mes-informations',
+        },
+        {
+          icon: 'star',
+          title: t.restaurant,
+          subtitle: restaurant?.name ?? null,
+          href: '/commander',
+        },
+        // Bons plans à proximité (lot 22) : application iOS et Android seulement.
+        ...(proximitySupported
+          ? [
+              {
+                icon: 'bell' as const,
+                title: t.notifications,
+                subtitle: messages.proximity.menuTitle,
+                href: '/bons-plans' as const,
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const more: readonly Row[] = [
     ...(member
-      ? [
+      ? ([
+          { icon: 'receipt', title: t.orders, subtitle: t.ordersHint, href: '/mes-commandes' },
+          { icon: 'tag', title: t.promos, subtitle: t.promosHint, href: '/mes-codes-promo' },
           {
-            icon: 'user' as const,
-            title: messages.profile.menuTitle,
-            hint: messages.profile.menuHint,
-            href: '/mes-informations' as const,
+            icon: 'card',
+            title: t.payments,
+            subtitle: t.paymentsHint,
+            href: '/moyens-de-paiement',
           },
-          // Bons plans à proximité (lot 22) : application iOS et Android seulement.
-          ...(proximitySupported
-            ? [
-                {
-                  icon: 'store' as const,
-                  title: messages.proximity.menuTitle,
-                  hint: messages.proximity.menuHint,
-                  href: '/bons-plans' as const,
-                },
-              ]
-            : []),
-        ]
+        ] as const)
       : []),
-    { icon: 'receipt', title: t.orders, hint: t.ordersHint, href: '/mes-commandes' },
-    { icon: 'tag', title: t.promos, hint: t.promosHint, href: '/mes-codes-promo' },
-    { icon: 'card', title: t.payments, hint: t.paymentsHint, href: '/moyens-de-paiement' },
-    { icon: 'help', title: t.info, hint: t.infoHint, href: '/legal' },
+    { icon: 'help', title: t.info, subtitle: t.infoHint, href: '/legal' },
   ];
 
   return (
     <ScrollView
-      style={{ backgroundColor: palette.background }}
-      contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE + 24 }}
+      style={{ backgroundColor: pageBackground(palette) }}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + space.lg, paddingBottom: TAB_BAR_CLEARANCE + space.xxl },
+      ]}
       keyboardShouldPersistTaps="handled"
     >
-      <View
-        style={[
-          styles.hero,
-          { paddingTop: insets.top + 20 },
-          brand
-            ? { backgroundColor: palette.primary }
-            : { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
-        ]}
-      >
-        <TenantLogo size={brand ? 44 : 64} wide={brand} />
-      </View>
-      {brand ? <CheckerBand /> : null}
+      <ScreenTitle>{t.title}</ScreenTitle>
 
-      <View style={styles.content}>
-        {member ? (
+      {member ? (
+        <Card style={styles.profile}>
           <View
-            style={[
-              styles.profile,
-              {
-                backgroundColor: palette.background,
-                borderColor: palette.border,
-                borderRadius: radii.card + 8,
-              },
-            ]}
+            style={[styles.avatar, { backgroundColor: palette.text }]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
           >
+            <Text style={[styles.initials, displayText(style), { color: onInk(palette) }]}>
+              {initials(member.name)}
+            </Text>
+          </View>
+          <View style={styles.identity}>
             <Text
-              style={[styles.name, titleStyle(style), { color: palette.text }]}
+              style={[styles.name, displayText(style), { color: palette.text }]}
+              numberOfLines={1}
               accessibilityRole="header"
             >
               {member.name}
             </Text>
-            <Text style={{ color: palette.textMuted, textAlign: 'center' }}>
+            <View style={[styles.stroke, { backgroundColor: palette.primary }]} />
+            <Text style={{ color: palette.textMuted, fontSize: 14 }} numberOfLines={1}>
               {member.phone ? formatFrenchPhone(member.phone) : member.email}
             </Text>
-            <View style={[styles.divider, { backgroundColor: palette.border }]} />
-            <View style={styles.pointsRow}>
-              <View style={[styles.star, { backgroundColor: palette.loyalty }]}>
-                <Icon name="star" color={palette.onLoyalty} size={18} />
-              </View>
-              <Text style={[styles.points, { color: palette.loyalty }]}>
-                {t.points(member.points)}
-              </Text>
-            </View>
+            <Text style={[styles.points, { color: palette.text }]}>{t.points(member.points)}</Text>
           </View>
-        ) : (
-          <Text
-            style={[styles.h1, titleStyle(style), { color: palette.text }]}
-            accessibilityRole="header"
-          >
-            {t.title}
+        </Card>
+      ) : null}
+      {!member && enabled ? <JoinForm /> : null}
+
+      {profile.length > 0 ? <RowGroup rows={profile} /> : null}
+      <RowGroup rows={more} />
+
+      {member && ambassador.data?.enabled ? (
+        <Card style={styles.ambassador}>
+          <AmbassadorAccountSection />
+        </Card>
+      ) : null}
+
+      {member ? (
+        <Pressable accessibilityRole="button" onPress={logout} style={styles.textLink}>
+          <Text style={[styles.logout, displayText(style), { color: palette.text }]}>
+            {t.logoutLink}
           </Text>
-        )}
-        {!member && enabled ? <JoinForm /> : null}
+        </Pressable>
+      ) : null}
 
-        <View>
-          {rows
-            .filter((r) => member !== null || r.href === '/legal')
-            .map((r) => (
-              <Pressable
-                key={r.title}
-                accessibilityRole="link"
-                accessibilityLabel={`${r.title}, ${r.hint}`}
-                onPress={() => router.push(r.href)}
-                style={[styles.row, { borderColor: palette.border }]}
-              >
-                <Icon name={r.icon} color={palette.text} size={26} />
-                <View style={styles.rowText}>
-                  <Text style={[styles.rowTitle, { color: palette.text }]}>{r.title}</Text>
-                  <Text style={{ color: palette.textMuted, fontSize: 13 }}>{r.hint}</Text>
-                </View>
-                <Icon name="chevron" color={palette.text} size={20} />
-              </Pressable>
-            ))}
-        </View>
-
-        {member ? <AmbassadorAccountSection /> : null}
-
-        {member ? (
-          <Pressable accessibilityRole="button" onPress={logout} style={styles.logout}>
-            <Icon name="logout" color={palette.loyalty} size={22} />
-            <Text style={{ color: palette.loyalty, fontWeight: '800', fontSize: 17 }}>
-              {t.logout}
-            </Text>
-          </Pressable>
-        ) : null}
-
-        {/* « Supprimer mon compte » (ADR 0028, App Store 5.1.1(v)) : discret, sous la déconnexion. */}
-        {member ? (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push('/supprimer-mon-compte')}
-            hitSlop={8}
-            style={styles.deleteAccount}
-          >
-            <Text
-              style={{ color: palette.textMuted, fontSize: 14, textDecorationLine: 'underline' }}
-            >
-              {messages.accountDeletion.menuEntry}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
+      {/* « Supprimer mon compte » (ADR 0028, App Store 5.1.1(v)) : discret, sous la déconnexion. */}
+      {member ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push('/supprimer-mon-compte')}
+          hitSlop={8}
+          style={styles.textLink}
+        >
+          <Text style={{ color: palette.textMuted, fontSize: 14, textDecorationLine: 'underline' }}>
+            {messages.accountDeletion.menuEntry}
+          </Text>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
 
+function RowGroup({ rows }: { rows: readonly Row[] }) {
+  return (
+    <Card>
+      {rows.map((r, i) => (
+        <ListRow
+          key={r.title}
+          icon={r.icon}
+          title={r.title}
+          subtitle={r.subtitle ?? null}
+          onPress={() => router.push(r.href)}
+          last={i === rows.length - 1}
+        />
+      ))}
+    </Card>
+  );
+}
+
+const AVATAR = 88;
+
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', paddingHorizontal: 16, paddingBottom: 48 },
   content: {
-    paddingHorizontal: 16,
-    gap: 16,
+    paddingHorizontal: space.lg,
+    gap: space.lg,
     maxWidth: 560,
     width: '100%',
     alignSelf: 'center',
   },
   profile: {
-    marginTop: -36,
-    padding: 18,
-    gap: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  name: { fontSize: 22, fontWeight: '900', textAlign: 'center' },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: 8 },
-  pointsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  star: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  points: { fontSize: 24, fontWeight: '900' },
-  h1: { fontSize: 28, fontWeight: '900', marginTop: 16 },
-  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 64,
+    gap: space.lg,
+    padding: space.lg,
+    borderRadius: radius.lg,
   },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 17, fontWeight: '600' },
-  logout: {
-    flexDirection: 'row',
+  avatar: {
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    minHeight: 52,
-    marginTop: 8,
   },
-  deleteAccount: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
+  initials: { fontSize: 36, lineHeight: 44 },
+  identity: { flex: 1, gap: 4 },
+  name: { fontSize: 34, lineHeight: 42 },
+  stroke: { width: 96, height: 5, borderRadius: 3, marginBottom: 4 },
+  points: { fontSize: 14, fontWeight: '700' },
+  ambassador: { paddingHorizontal: space.lg, paddingBottom: space.md },
+  textLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
+  logout: { fontSize: 20, lineHeight: 26, textDecorationLine: 'underline' },
 });

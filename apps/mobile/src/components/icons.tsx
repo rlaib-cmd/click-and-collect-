@@ -16,7 +16,10 @@ export type IconName =
   | 'help'
   | 'logout'
   | 'chevron'
-  | 'store';
+  | 'store'
+  | 'pin'
+  | 'bell'
+  | 'check';
 
 export function Icon({ name, color, size = 24 }: { name: IconName; color: string; size?: number }) {
   const common = { stroke: color, strokeWidth: 2, fill: 'none' } as const;
@@ -94,6 +97,18 @@ export function Icon({ name, color, size = 24 }: { name: IconName; color: string
         <Path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" {...common} strokeLinejoin="round" />
       ) : null}
       {name === 'chevron' ? <Path d="M9 5l7 7-7 7" {...common} /> : null}
+      {name === 'pin' ? (
+        <>
+          <Path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" {...common} />
+          <Circle cx={12} cy={9.5} r={2.5} {...common} />
+        </>
+      ) : null}
+      {name === 'bell' ? (
+        <Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" {...common} strokeLinejoin="round" />
+      ) : null}
+      {name === 'check' ? (
+        <Path d="M5 12.5l4.5 4.5L19 7.5" {...common} strokeWidth={3} strokeLinecap="round" />
+      ) : null}
       {name === 'user' ? (
         <>
           <Circle cx={12} cy={8} r={4} {...common} />

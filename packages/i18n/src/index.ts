@@ -318,6 +318,10 @@ export const fr = {
     track: 'Suivre',
     orderLine: (n: number, date: string) => `Commande n° ${n} · ${date}`,
     memberSince: 'Membre du club',
+    contact: 'Mes coordonnées',
+    restaurant: 'Mon restaurant',
+    notifications: 'Mes notifications',
+    logoutLink: 'Me déconnecter',
   },
   /** « Supprimer mon compte » (ADR 0028, App Store 5.1.1(v)). */
   accountDeletion: {
@@ -346,8 +350,41 @@ export const fr = {
     home: 'Accueil',
     rewards: 'Avantages',
     order: 'Commander',
-    card: 'Carte VIP',
-    account: 'Compte',
+    card: 'Mon QR',
+    orders: 'Commandes',
+    account: 'Mon compte',
+  },
+  /** Accueil : en-tête, produit à la une, « Ma dernière commande ». */
+  home: {
+    order: 'Commander',
+    restaurant: (name: string) => `Restaurant : ${name}. Changer de restaurant`,
+    hero: (name: string) => `${name} : commander`,
+    lastOrder: 'Ma dernière commande',
+    reorder: 'Recommander',
+  },
+  /** Onglet « Mon QR » : carte de membre en ticket, solde et prochain cadeau. */
+  qr: {
+    title: 'Mon QR',
+    hint: 'À présenter en caisse avant de payer',
+    points: (n: number) => `${n} ${pts(n)}`,
+    nextGift: (name: string, cost: number) => `${name} dès ${cost} ${pts(cost)}`,
+    seeGifts: 'Voir mes cadeaux',
+  },
+  /** Onglet « Commandes » : commande en cours en ticket, puis les précédentes. */
+  orders: {
+    current: 'Ma commande',
+    title: 'Mes commandes',
+    number: (n: number) => `N°${String(n).padStart(3, '0')}`,
+    numberLabel: (n: number) => `Commande numéro ${n}`,
+    counter: 'Comptoir retrait',
+    delivery: 'Livraison',
+    pointsEarned: (n: number) => `+ ${n} ${pts(n)}`,
+    details: 'Détail de la commande',
+    previous: 'Mes commandes précédentes',
+    seeAll: 'Tout mon historique',
+    emptyTitle: 'Pas encore de commande',
+    emptyHint: 'Ta commande apparaîtra ici, avec son numéro et son QR code de retrait.',
+    orderNow: 'Commander',
   },
   /**
    * Lots 15 et 17 (ADR 0019 et 0022) : photo du produit partagée en story Instagram, bonus une

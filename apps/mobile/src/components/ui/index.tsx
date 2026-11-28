@@ -3,6 +3,10 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } 
 import { messages } from '@splash360/i18n';
 import { router } from 'expo-router';
 import { useTenant } from '@/tenant/TenantProvider';
+import { displayText, onInk } from './tokens';
+
+export { Card, ListRow, ScreenTitle, SectionHeader, Ticket } from './kit';
+export * from './tokens';
 
 /** Bouton principal aux couleurs de l'enseigne ; zone tactile ≥ 44 points. */
 export function PrimaryButton({
@@ -10,13 +14,17 @@ export function PrimaryButton({
   onPress,
   disabled = false,
   style,
+  variant = 'brand',
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   style?: ViewStyle;
+  /** `ink` : bouton sombre (couleur du texte), pour un bouton posé sur la couleur de l'enseigne. */
+  variant?: 'brand' | 'ink';
 }) {
   const { palette, radii, style: brand } = useTenant();
+  const ink = variant === 'ink';
   return (
     <Pressable
       accessibilityRole="button"
@@ -26,7 +34,7 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.primary,
         {
-          backgroundColor: disabled ? palette.border : palette.primary,
+          backgroundColor: disabled ? palette.border : ink ? palette.text : palette.primary,
           borderRadius: radii.button,
           opacity: pressed ? 0.85 : 1,
         },
@@ -36,9 +44,13 @@ export function PrimaryButton({
       <Text
         style={[
           styles.primaryText,
-          brand.uppercaseTitles ? styles.upper : null,
-          { color: disabled ? palette.textMuted : palette.onPrimary },
+          displayText(brand),
+          {
+            color: disabled ? palette.textMuted : ink ? onInk(palette) : palette.onPrimary,
+          },
+          label.length > 24 ? styles.primaryLong : null,
         ]}
+        numberOfLines={1}
       >
         {label}
       </Text>
@@ -83,8 +95,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryText: { fontSize: 17, fontWeight: '700' },
-  upper: { textTransform: 'uppercase', fontWeight: '800', letterSpacing: 0.5 },
+  primaryText: { fontSize: 20, lineHeight: 26 },
+  primaryLong: { fontSize: 16, lineHeight: 22 },
 });
 
 /**

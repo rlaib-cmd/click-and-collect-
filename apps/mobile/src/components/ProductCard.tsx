@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { titleStyle } from '@/components/brand';
 import { formatPrice } from '@/lib/format';
+import { onInk, radius, softShadow } from '@/components/ui/tokens';
 import { useTenant } from '@/tenant/TenantProvider';
 
 /**
@@ -30,7 +31,7 @@ export function ProductCard({
   overlay?: ReactNode;
   accessibilityLabel?: string;
 }) {
-  const { palette, radii, style } = useTenant();
+  const { palette, style } = useTenant();
   const unavailable = !product.available;
   return (
     <Pressable
@@ -46,9 +47,10 @@ export function ProductCard({
         width ? { width } : styles.flex,
         {
           backgroundColor: palette.mode === 'dark' ? palette.surface : '#FFFFFF',
-          borderRadius: radii.card + 4,
+          borderRadius: radius.md,
           borderColor: palette.border,
         },
+        softShadow(palette),
       ]}
     >
       <View style={[styles.photoBox, { opacity: dimmed || unavailable ? 0.4 : 1 }]}>
@@ -67,10 +69,10 @@ export function ProductCard({
         {overlay ? <View style={styles.overlay}>{overlay}</View> : null}
         {product.promo && !unavailable ? (
           <View
-            style={[styles.promo, { backgroundColor: palette.primary }]}
+            style={[styles.promo, { backgroundColor: palette.text }]}
             accessibilityLabel={messages.promo.badgeLabel(product.promo)}
           >
-            <Text style={[styles.promoText, { color: palette.onPrimary }]}>
+            <Text style={[styles.promoText, { color: onInk(palette) }]}>
               {messages.promo.badge}
             </Text>
           </View>
@@ -86,11 +88,18 @@ export function ProductCard({
           </Text>
         ) : null}
         <View style={styles.footer}>
-          {footer ?? (
-            <Text style={[styles.price, { color: palette.accent }]}>
-              {unavailable ? messages.menu.unavailable : formatPrice(product.priceCents)}
-            </Text>
-          )}
+          {footer ??
+            (unavailable ? (
+              <Text style={[styles.unavailable, { color: palette.textMuted }]}>
+                {messages.menu.unavailable}
+              </Text>
+            ) : (
+              <View style={[styles.priceChip, { backgroundColor: palette.primary }]}>
+                <Text style={[styles.price, { color: palette.onPrimary }]}>
+                  {formatPrice(product.priceCents)}
+                </Text>
+              </View>
+            ))}
         </View>
       </View>
     </Pressable>
@@ -102,23 +111,18 @@ const styles = StyleSheet.create({
   card: {
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
   },
-  photoBox: { height: 130, alignItems: 'center', justifyContent: 'center', padding: 8 },
+  photoBox: { height: 150, alignItems: 'center', justifyContent: 'center', padding: 10 },
   photo: { width: '100%', height: '100%' },
   promo: {
     position: 'absolute',
     top: 8,
     left: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
   },
-  promoText: { fontSize: 12, fontWeight: '800' },
+  promoText: { fontSize: 13, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.5 },
   initial: { fontSize: 48, fontWeight: '900' },
   overlay: {
     position: 'absolute',
@@ -131,8 +135,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   body: { paddingHorizontal: 12, paddingBottom: 12, gap: 4, flexGrow: 1 },
-  name: { fontSize: 16, fontWeight: '800' },
+  name: { fontSize: 18, lineHeight: 23 },
   description: { fontSize: 12, lineHeight: 16 },
-  footer: { marginTop: 'auto', paddingTop: 6 },
-  price: { fontSize: 16, fontWeight: '800' },
+  footer: { marginTop: 'auto', paddingTop: 8, alignItems: 'flex-start' },
+  priceChip: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  price: { fontSize: 15, fontWeight: '800' },
+  unavailable: { fontSize: 14, fontWeight: '700' },
 });

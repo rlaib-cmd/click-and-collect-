@@ -2,12 +2,11 @@ import type { ThemeStyle } from '@splash360/theme';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type TextStyle } from 'react-native';
 import { useTenant } from '@/tenant/TenantProvider';
+import { displayText } from './ui/tokens';
 
-/** Titres selon le style de l'enseigne (majuscules, graisse forte). */
+/** Titres : police d'affichage condensée, en majuscules si l'enseigne le demande. */
 export function titleStyle(style: ThemeStyle): TextStyle {
-  return style.uppercaseTitles
-    ? { textTransform: 'uppercase', fontWeight: '900', letterSpacing: 0.5 }
-    : {};
+  return displayText(style);
 }
 
 const CHECKER_SIZE = 10;

@@ -42,6 +42,7 @@ export default function MyOrdersScreen() {
       accessToken: o.accessToken,
       createdAt: o.createdAt,
       summary: o.items.map((i) => `${i.quantity} × ${i.name}`).join(', '),
+      restaurantName: o.restaurantName,
     });
     router.push({ pathname: '/order/[orderId]', params: { orderId: o.orderId, from: 'history' } });
   };

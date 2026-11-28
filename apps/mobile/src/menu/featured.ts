@@ -19,3 +19,15 @@ export function featuredProducts(menu: MenuDto | undefined, max = 10): ProductDt
       }
   return out;
 }
+
+/**
+ * Produit à la une de l'accueil : le premier mis en avant qui a une photo, sinon le premier
+ * produit disponible avec photo. null sans photo sur la carte.
+ */
+export function heroProduct(menu: MenuDto | undefined): ProductDto | null {
+  const withPhoto = featuredProducts(menu).find((p) => p.imageUrl);
+  if (withPhoto) return withPhoto;
+  for (const cat of menu?.categories ?? [])
+    for (const p of cat.products) if (p.available && p.imageUrl) return p;
+  return null;
+}

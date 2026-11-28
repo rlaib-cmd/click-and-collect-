@@ -4,7 +4,18 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAvailability, useMenu } from '@/api/hooks';
 import { useCart } from '@/cart/CartProvider';
-import { BackButton, ErrorState, Loading, PrimaryButton, Screen } from '@/components/ui';
+import {
+  BackButton,
+  ErrorState,
+  Loading,
+  PrimaryButton,
+  Screen,
+  cardBackground,
+  onInk,
+  pageBackground,
+  radius,
+  softShadow,
+} from '@/components/ui';
 import { formatPrice } from '@/lib/format';
 import { displayCart } from '@/menu/display';
 import { titleStyle } from '@/components/brand';
@@ -45,7 +56,10 @@ export default function CartScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
+      <ScrollView
+        style={{ backgroundColor: pageBackground(palette) }}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
+      >
         <BackButton />
         <Text
           style={[styles.title, titleStyle(brand), { color: palette.text }]}
@@ -54,9 +68,22 @@ export default function CartScreen() {
           {messages.cart.title}
         </Text>
         {lines.map(({ line, product, optionNames, totalCents }) => (
-          <View key={line.key} style={[styles.line, { borderColor: palette.border }]}>
+          <View
+            key={line.key}
+            style={[
+              styles.line,
+              { backgroundColor: cardBackground(palette), borderColor: palette.border },
+              softShadow(palette),
+            ]}
+          >
             <View style={styles.lineText}>
-              <Text style={[styles.name, { color: product ? palette.text : palette.textMuted }]}>
+              <Text
+                style={[
+                  styles.name,
+                  titleStyle(brand),
+                  { color: product ? palette.text : palette.textMuted },
+                ]}
+              >
                 {product ? product.name : messages.cart.unknownItem}
               </Text>
               {optionNames.length > 0 ? (
@@ -66,9 +93,11 @@ export default function CartScreen() {
                 <Text style={{ color: palette.textMuted, fontStyle: 'italic' }}>{line.note}</Text>
               ) : null}
               {product?.promo ? (
-                <Text style={{ color: palette.loyalty, fontWeight: '700' }}>
-                  {messages.promo.badgeLabel(product.promo)}
-                </Text>
+                <View style={[styles.promo, { backgroundColor: palette.text }]}>
+                  <Text style={[styles.promoText, { color: onInk(palette) }]}>
+                    {messages.promo.badgeLabel(product.promo)}
+                  </Text>
+                </View>
               ) : null}
               <View style={styles.qtyRow}>
                 <Qty
@@ -129,11 +158,16 @@ export default function CartScreen() {
             + {messages.cart.addMore}
           </Text>
         </Pressable>
-        <View style={[styles.subtotal, { borderColor: palette.border }]}>
-          <Text style={[styles.subtotalLabel, { color: palette.text }]}>
+        <View
+          style={[
+            styles.subtotal,
+            { backgroundColor: cardBackground(palette), borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.subtotalLabel, titleStyle(brand), { color: palette.text }]}>
             {messages.cart.subtotal}
           </Text>
-          <Text style={[styles.subtotalLabel, { color: palette.text }]}>
+          <Text style={[styles.subtotalLabel, titleStyle(brand), { color: palette.text }]}>
             {formatPrice(subtotalCents)}
           </Text>
         </View>
@@ -174,16 +208,24 @@ function Qty({ label, onPress }: { label: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   gift: { padding: 12, borderRadius: 12, gap: 2, marginTop: 8 },
-  content: { padding: 16, gap: 4 },
-  title: { fontSize: 26, fontWeight: '700', marginBottom: 12 },
+  content: { padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  title: { fontSize: 34, lineHeight: 42, marginBottom: 6 },
   line: {
     flexDirection: 'row',
     gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   lineText: { flex: 1, gap: 4 },
-  name: { fontSize: 17, fontWeight: '600' },
+  promo: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  promoText: { fontSize: 12, fontWeight: '800' },
+  name: { fontSize: 18, lineHeight: 24 },
   priceCol: { alignItems: 'flex-end', gap: 2 },
   price: { fontSize: 16, fontWeight: '600' },
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
@@ -201,10 +243,12 @@ const styles = StyleSheet.create({
   subtotal: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingTop: 12,
-    borderTopWidth: 1,
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  subtotalLabel: { fontSize: 18, fontWeight: '700' },
+  subtotalLabel: { fontSize: 22, lineHeight: 28 },
   minimum: { marginTop: 12, fontSize: 15, fontWeight: '600' },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
 });

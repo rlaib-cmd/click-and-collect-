@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiRequestError } from '@/api/client';
-import { useAvailability, usePlaceOrder, useQuote } from '@/api/hooks';
+import { useAvailability, usePlaceOrder, useQuote, useRestaurants } from '@/api/hooks';
 import { giftAlone } from '@/cart/cart';
 import { useCart } from '@/cart/CartProvider';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
@@ -98,6 +98,8 @@ export default function CheckoutScreen() {
     [cart, loyalty.memberToken, reward, aloneGift, promoCode],
   );
   const quote = useQuote(cart.restaurantId, request);
+  const restaurants = useRestaurants();
+  const restaurantName = restaurants.data?.find((r) => r.id === cart.restaurantId)?.name;
   // Récompense refusée par le serveur (points, produit retiré) : on la retire et on recalcule.
   const refusal =
     reward !== null && quote.error instanceof ApiRequestError
@@ -194,6 +196,8 @@ export default function CheckoutScreen() {
             createdAt: new Date().toISOString(),
             cart: JSON.stringify(cart),
             summary: q.lines.map((l) => `${l.quantity} × ${l.name}`).join(', '),
+            ...(restaurantName ? { restaurantName } : {}),
+            ...(q.loyalty ? { pointsEarned: q.loyalty.pointsEarned } : {}),
           }).catch(() => undefined);
           // Points réservés par le cadeau : le solde affiché doit suivre tout de suite.
           loyalty.refresh();

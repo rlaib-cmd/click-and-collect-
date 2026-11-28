@@ -14,10 +14,21 @@ import {
   useRegisterPushToken,
 } from '@/api/hooks';
 import { useCart } from '@/cart/CartProvider';
-import { ErrorState, Loading, PrimaryButton, Screen } from '@/components/ui';
+import { OrderTicket } from '@/components/OrderTicket';
+import {
+  Card,
+  ErrorState,
+  Loading,
+  PrimaryButton,
+  ScreenTitle,
+  displayText,
+  pageBackground,
+  space,
+} from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { formatTime } from '@/lib/dates';
 import { formatPrice } from '@/lib/format';
-import { findSavedOrder } from '@/orders/storage';
+import { findSavedOrder, type SavedOrder } from '@/orders/storage';
 import { PaymentForm } from '@/payments/PaymentForm';
 import { SavedCardPay } from '@/payments/SavedCardPay';
 import { titleStyle } from '@/components/brand';
@@ -37,6 +48,7 @@ export default function OrderScreen() {
   const { cart, dispatch } = useCart();
   const insets = useSafeAreaInsets();
   const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [saved, setSaved] = useState<SavedOrder | null>(null);
   const tracking = useOrderTracking(orderId, token ?? null);
   const availability = useAvailability(cart.restaurantId);
   const tz = availability.data?.timezone ?? 'Europe/Paris';
@@ -46,9 +58,10 @@ export default function OrderScreen() {
   useRegisterPushToken(orderId, token ?? null, active);
 
   useEffect(() => {
-    void findSavedOrder(config.tenant.subdomain, orderId).then((o) =>
-      setToken(o?.accessToken ?? null),
-    );
+    void findSavedOrder(config.tenant.subdomain, orderId).then((o) => {
+      setSaved(o);
+      setToken(o?.accessToken ?? null);
+    });
   }, [config.tenant.subdomain, orderId]);
 
   // La commande vient d'être passée : le panier peut être vidé (pas depuis l'historique).
@@ -65,26 +78,20 @@ export default function OrderScreen() {
   const order = tracking.data;
   if (token === undefined || !order) return <Loading />;
   const payable = order.status === 'pending_payment' || order.status === 'payment_failed';
+  const points = saved?.pointsEarned ?? 0;
 
   return (
-    <Screen>
+    <View style={[styles.screen, { backgroundColor: pageBackground(palette) }]}>
       <ScrollView
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + 16, paddingBottom: TAB_BAR_CLEARANCE + 24 },
         ]}
       >
-        <Text
-          style={[styles.title, titleStyle(brand), { color: palette.text }]}
-          accessibilityRole="header"
-        >
-          {messages.order.title(order.number)}
-        </Text>
-        <Text style={[styles.status, { color: palette.accent }]} accessibilityLiveRegion="polite">
-          {messages.order.status[order.status]}
-        </Text>
+        <ScreenTitle>{messages.orders.current}</ScreenTitle>
+        <OrderTicket order={order} restaurantName={saved?.restaurantName} />
         {!payable && order.status !== 'cancelled' ? (
-          <Text style={{ color: palette.textMuted, textAlign: 'center' }}>
+          <Text style={[styles.eta, { color: palette.textMuted }]}>
             {order.scheduled
               ? messages.order.scheduledFor(formatTime(order.estimatedAt, tz))
               : messages.order.estimated(formatTime(order.estimatedAt, tz))}
@@ -114,7 +121,22 @@ export default function OrderScreen() {
           <Steps order={order} />
         ) : null}
 
-        <View style={[styles.summary, { borderColor: palette.border }]}>
+        {points > 0 && !['cancelled', 'refunded'].includes(order.status) ? (
+          <Card style={styles.pointsCard}>
+            <Icon name="star" color={palette.text} size={26} />
+            <Text style={[styles.points, displayText(brand), { color: palette.text }]}>
+              {messages.orders.pointsEarned(points)}
+            </Text>
+          </Card>
+        ) : null}
+
+        <Card style={styles.summary}>
+          <View style={styles.summaryHead}>
+            <Icon name="receipt" color={palette.text} size={22} />
+            <Text style={[styles.summaryTitle, displayText(brand), { color: palette.text }]}>
+              {messages.orders.details}
+            </Text>
+          </View>
           {order.lines.map((l, i) => (
             <View key={i} style={styles.line}>
               <Text style={{ color: palette.text, flex: 1 }}>
@@ -167,19 +189,25 @@ export default function OrderScreen() {
               </Text>
             </View>
           ) : null}
-          <View style={styles.line}>
-            <Text style={[styles.total, { color: palette.text }]}>{messages.checkout.total}</Text>
-            <Text style={[styles.total, { color: palette.text }]}>
+          <View style={[styles.line, styles.totalLine, { borderColor: palette.border }]}>
+            <Text style={[styles.total, displayText(brand), { color: palette.text }]}>
+              {messages.checkout.total}
+            </Text>
+            <Text style={[styles.total, displayText(brand), { color: palette.text }]}>
               {formatPrice(order.totals.totalCents)}
             </Text>
           </View>
-        </View>
+        </Card>
 
         {!payable ? (
-          <PrimaryButton label={messages.order.backHome} onPress={() => router.replace('/')} />
+          <PrimaryButton
+            label={messages.order.backHome}
+            variant="ink"
+            onPress={() => router.replace('/')}
+          />
         ) : null}
       </ScrollView>
-    </Screen>
+    </View>
   );
 }
 
@@ -284,12 +312,10 @@ function PaymentSection({
 
 /** QR code à présenter au comptoir ; montant à régler pour une commande à payer sur place. */
 function PickupCard({ order }: { order: OrderTracking }) {
-  const { palette, radii, style: brand } = useTenant();
+  const { palette, style: brand } = useTenant();
   return (
-    <View
-      style={[styles.pickup, { backgroundColor: palette.primary, borderRadius: radii.card + 6 }]}
-    >
-      <Text style={[styles.pickupTitle, titleStyle(brand), { color: palette.onPrimary }]}>
+    <Card style={styles.pickup}>
+      <Text style={[styles.pickupTitle, titleStyle(brand), { color: palette.text }]}>
         {messages.pay.qrTitle}
       </Text>
       <View
@@ -299,16 +325,16 @@ function PickupCard({ order }: { order: OrderTracking }) {
       >
         <QRCode value={order.pickupCode} size={200} backgroundColor="#FFFFFF" color="#000000" />
       </View>
-      <Text style={{ color: palette.onPrimary, fontWeight: '700' }} selectable>
+      <Text style={{ color: palette.text, fontWeight: '700' }} selectable>
         {order.pickupCode}
       </Text>
       {order.paymentMethod === 'on_site' ? (
-        <Text style={[styles.toPay, titleStyle(brand), { color: palette.onPrimary }]}>
+        <Text style={[styles.toPay, titleStyle(brand), { color: palette.text }]}>
           {messages.pay.toPayOnSite(formatPrice(order.totals.totalCents))}
         </Text>
       ) : null}
-      <Text style={{ color: palette.onPrimary, textAlign: 'center' }}>{messages.pay.qrHint}</Text>
-    </View>
+      <Text style={{ color: palette.textMuted, textAlign: 'center' }}>{messages.pay.qrHint}</Text>
+    </Card>
   );
 }
 
@@ -318,43 +344,63 @@ function Steps({ order }: { order: OrderTracking }) {
   // « Confirmée » (à payer sur place) occupe la première étape, comme « payée ».
   const current = steps.indexOf((order.status === 'confirmed' ? 'paid' : order.status) as StepKey);
   return (
-    <View style={styles.steps} accessibilityRole="progressbar">
-      {steps.map((s, i) => {
-        const done = i <= current;
-        return (
-          <View key={s} style={styles.step}>
-            <View
-              style={[styles.dot, { backgroundColor: done ? palette.accent : palette.border }]}
-            />
-            <Text
-              style={{
-                color: done ? palette.text : palette.textMuted,
-                fontWeight: i === current ? '700' : '400',
-              }}
-            >
-              {messages.order.steps[s]}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
+    <Card style={styles.steps}>
+      <View accessibilityRole="progressbar" style={styles.stepsInner}>
+        {steps.map((s, i) => {
+          const done = i <= current;
+          return (
+            <View key={s} style={styles.step}>
+              <View
+                style={[styles.dot, { backgroundColor: done ? palette.accent : palette.border }]}
+              />
+              <Text
+                style={{
+                  color: done ? palette.text : palette.textMuted,
+                  fontWeight: i === current ? '700' : '400',
+                }}
+              >
+                {messages.order.steps[s]}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   pickup: { alignItems: 'center', gap: 10, padding: 20 },
+  eta: { textAlign: 'center', fontSize: 15 },
+  pointsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    paddingHorizontal: space.lg,
+    minHeight: 64,
+  },
+  points: { fontSize: 26, lineHeight: 34 },
+  summaryHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: 4 },
+  summaryTitle: { fontSize: 20, lineHeight: 26 },
+  totalLine: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm, marginTop: 4 },
   price: { alignItems: 'flex-end', gap: 2 },
-  pickupTitle: { fontSize: 20, fontWeight: '900' },
+  pickupTitle: { fontSize: 22 },
   qrBox: { backgroundColor: '#FFFFFF', padding: 12, borderRadius: 14 },
   toPay: { fontSize: 20, fontWeight: '900' },
-  content: { padding: 24, gap: 14 },
-  title: { fontSize: 26, fontWeight: '700', textAlign: 'center' },
-  status: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  content: {
+    padding: space.lg,
+    gap: space.lg,
+    maxWidth: 520,
+    width: '100%',
+    alignSelf: 'center',
+  },
   payment: { gap: 12, marginTop: 8 },
-  steps: { gap: 10, marginTop: 8 },
+  steps: { padding: space.lg },
+  stepsInner: { gap: 10 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },
   dot: { width: 14, height: 14, borderRadius: 7 },
-  summary: { borderTopWidth: 1, paddingTop: 12, gap: 8, marginTop: 8 },
+  summary: { padding: space.lg, gap: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  total: { fontWeight: '700', fontSize: 17 },
+  total: { fontSize: 20, lineHeight: 26 },
 });

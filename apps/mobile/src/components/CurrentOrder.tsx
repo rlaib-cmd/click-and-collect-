@@ -9,12 +9,14 @@ import { listSavedOrders, type SavedOrder } from '@/orders/storage';
 import { useTenant } from '@/tenant/TenantProvider';
 import { titleStyle } from './brand';
 import { Icon } from './icons';
+import { cardBackground, displayText, radius, softShadow } from './ui/tokens';
 
-const ACTIVE_FOR_MS = 24 * 60 * 60 * 1000;
-const FINISHED = ['completed', 'cancelled', 'refunded', 'payment_failed'];
+/** Une commande reste « en cours » sur l'appareil pendant 24 heures au plus. */
+export const ACTIVE_FOR_MS = 24 * 60 * 60 * 1000;
+export const FINISHED = ['completed', 'cancelled', 'refunded', 'payment_failed'];
 
 /** Commandes de cet appareil, relues à chaque retour sur l'écran. */
-function useSavedOrders(): SavedOrder[] {
+export function useSavedOrders(): SavedOrder[] {
   const { config } = useTenant();
   const [orders, setOrders] = useState<SavedOrder[]>([]);
   useFocusEffect(
@@ -76,7 +78,7 @@ function CurrentOrderBanner({ order }: { order: SavedOrder }) {
 }
 
 function ReorderButton({ order }: { order: SavedOrder }) {
-  const { palette, radii, style } = useTenant();
+  const { palette, style } = useTenant();
   const { dispatch } = useCart();
   const reorder = () => {
     const cart = reorderCart(parseStoredCart(order.cart ?? null));
@@ -87,23 +89,33 @@ function ReorderButton({ order }: { order: SavedOrder }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={`${messages.home.lastOrder}, ${messages.home.reorder}${
+        order.summary ? ` : ${order.summary}` : ''
+      }`}
       onPress={reorder}
-      style={[
+      style={({ pressed }) => [
         styles.reorder,
-        { backgroundColor: palette.surface, borderColor: palette.border, borderRadius: radii.card },
+        {
+          backgroundColor: cardBackground(palette),
+          borderColor: palette.border,
+          opacity: pressed ? 0.7 : 1,
+        },
+        softShadow(palette),
       ]}
     >
+      <Icon name="receipt" color={palette.text} size={24} />
       <View style={styles.bannerText}>
-        <Text style={[styles.reorderTitle, titleStyle(style), { color: palette.text }]}>
-          {messages.reorder.title}
+        <Text style={[styles.reorderTitle, displayText(style), { color: palette.text }]}>
+          {messages.home.lastOrder}
         </Text>
         {order.summary ? (
-          <Text style={{ color: palette.textMuted }} numberOfLines={2}>
+          <Text style={{ color: palette.textMuted, fontSize: 13 }} numberOfLines={1}>
             {order.summary}
           </Text>
         ) : null}
       </View>
-      <Text style={{ color: palette.accent, fontWeight: '800' }}>{messages.reorder.action} →</Text>
+      <Text style={[styles.reorderAction, { color: palette.text }]}>{messages.home.reorder}</Text>
+      <Icon name="chevron" color={palette.text} size={16} />
     </Pressable>
   );
 }
@@ -118,9 +130,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
-    borderWidth: 1,
-    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    minHeight: 60,
   },
-  reorderTitle: { fontSize: 16, fontWeight: '800' },
+  reorderTitle: { fontSize: 18, lineHeight: 24 },
+  reorderAction: { fontSize: 14, fontWeight: '700' },
 });

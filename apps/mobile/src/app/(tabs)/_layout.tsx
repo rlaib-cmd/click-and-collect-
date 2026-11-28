@@ -1,27 +1,66 @@
 import { messages } from '@splash360/i18n';
+import { useSegments } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { TAB_CENTER_RAISE } from '@/components/layout';
 import { Icon, type IconName } from '@/components/icons';
+import { radius } from '@/components/ui/tokens';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { useTenant } from '@/tenant/TenantProvider';
 
-const TABS: readonly { name: string; label: string; icon: IconName; loyalty: boolean }[] = [
-  { name: 'index', label: messages.tabs.home, icon: 'home', loyalty: false },
-  { name: 'avantages', label: messages.tabs.rewards, icon: 'gift', loyalty: true },
-  { name: '(commander)', label: messages.tabs.order, icon: 'burger', loyalty: false },
-  { name: 'carte', label: messages.tabs.card, icon: 'qr', loyalty: true },
-  { name: '(compte)', label: messages.tabs.account, icon: 'user', loyalty: false },
+/** Les quatre onglets de la barre ; `routes` : écrans qui allument l'onglet. */
+const TABS: readonly {
+  name: string;
+  label: string;
+  icon: IconName;
+  loyalty: boolean;
+  routes: readonly string[];
+}[] = [
+  { name: 'index', label: messages.tabs.home, icon: 'home', loyalty: false, routes: ['index'] },
+  {
+    name: 'carte',
+    label: messages.tabs.card,
+    icon: 'qr',
+    loyalty: true,
+    routes: ['carte', 'avantages'],
+  },
+  {
+    name: 'commandes',
+    label: messages.tabs.orders,
+    icon: 'receipt',
+    loyalty: false,
+    routes: ['commandes'],
+  },
+  {
+    name: '(compte)',
+    label: messages.tabs.account,
+    icon: 'user',
+    loyalty: false,
+    routes: ['(compte)'],
+  },
 ];
 
+/** Écrans du navigateur d'onglets absents de la barre : Avantages et le parcours de commande. */
+const HIDDEN = ['avantages', '(commander)'] as const;
+
 /**
- * Barre à 5 onglets (lot 8, maquette option A) : Commander au centre, en relief.
- * Sans club fidélité, Avantages et Ma carte disparaissent.
+ * Onglet allumé : le parcours de commande dépend de l'accueil (« Commander »), sauf le suivi d'une
+ * commande qui allume « Commandes ».
+ */
+function activeTab(current: string | undefined, segments: readonly string[]): string | undefined {
+  if (current === '(commander)') return segments.includes('order') ? 'commandes' : 'index';
+  return TABS.find((t) => current !== undefined && t.routes.includes(current))?.name;
+}
+
+/**
+ * Barre à quatre onglets (proposition de design) : Accueil, Mon QR, Commandes, Mon compte.
+ * Sans club fidélité, « Mon QR » disparaît. L'onglet actif porte une pastille aux couleurs de
+ * l'enseigne.
  */
 function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
   const { palette } = useTenant();
   const { enabled } = useLoyalty();
-  const current = state.routes[state.index]?.name;
+  const segments = useSegments();
+  const current = activeTab(state.routes[state.index]?.name, segments);
   const visible = TABS.filter((t) => enabled || !t.loyalty);
   return (
     <View
@@ -39,8 +78,6 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
         const route = state.routes.find((r) => r.name === tab.name);
         if (!route) return null;
         const selected = current === tab.name;
-        const center = tab.name === '(commander)';
-        const color = selected || center ? palette.accent : palette.textMuted;
         return (
           <Pressable
             key={tab.name}
@@ -48,25 +85,22 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
             accessibilityState={{ selected }}
             accessibilityLabel={tab.label}
             onPress={() => navigateToTab(route.key)}
-            style={[styles.tab, center ? styles.centerTab : null]}
+            style={styles.tab}
           >
-            {center ? (
-              <View
-                style={[
-                  styles.centerButton,
-                  { backgroundColor: palette.primary, borderColor: palette.background },
-                ]}
-              >
-                <Icon name={tab.icon} color={palette.onPrimary} size={28} />
-              </View>
-            ) : (
-              <Icon name={tab.icon} color={color} />
-            )}
+            <View style={[styles.pill, selected ? { backgroundColor: palette.primary } : null]}>
+              <Icon
+                name={tab.icon}
+                color={selected ? palette.onPrimary : palette.textMuted}
+                size={24}
+              />
+            </View>
             <Text
               style={[
                 styles.label,
-                { color, fontWeight: selected || center ? '800' : '600' },
-                center ? styles.centerLabel : null,
+                {
+                  color: selected ? palette.text : palette.textMuted,
+                  fontWeight: selected ? '800' : '600',
+                },
               ]}
               numberOfLines={1}
             >
@@ -89,6 +123,9 @@ export default function TabsLayout() {
       {TABS.map((t) => (
         <Tabs.Screen key={t.name} name={t.name} options={{ title: t.label }} />
       ))}
+      {HIDDEN.map((name) => (
+        <Tabs.Screen key={name} name={name} />
+      ))}
     </Tabs>
   );
 }
@@ -101,15 +138,13 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48 },
-  centerTab: { marginTop: -TAB_CENTER_RAISE },
-  centerButton: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    borderWidth: 4,
+  pill: {
+    minWidth: 52,
+    height: 32,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 12,
   },
   label: { fontSize: 11 },
-  centerLabel: { textTransform: 'uppercase' },
 });

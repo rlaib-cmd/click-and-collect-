@@ -7,7 +7,15 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMenu } from '@/api/hooks';
 import { useCart } from '@/cart/CartProvider';
-import { ErrorState, Loading, PrimaryButton, Screen } from '@/components/ui';
+import {
+  ErrorState,
+  Loading,
+  PrimaryButton,
+  Screen,
+  cardBackground,
+  pageBackground,
+  radius,
+} from '@/components/ui';
 import { formatPrice, formatSupplement } from '@/lib/format';
 import { findProduct } from '@/menu/display';
 import {
@@ -87,7 +95,10 @@ export default function ProductScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
+      <ScrollView
+        style={{ backgroundColor: pageBackground(palette) }}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
+      >
         <Pressable
           accessibilityRole="button"
           onPress={() => router.back()}
@@ -99,7 +110,12 @@ export default function ProductScreen() {
           </Text>
         </Pressable>
         {product.imageUrl ? (
-          <View style={[styles.photoBox, { borderRadius: 20 }]}>
+          <View
+            style={[
+              styles.photoBox,
+              { borderRadius: radius.lg, backgroundColor: cardBackground(palette) },
+            ]}
+          >
             <Image
               source={{ uri: product.imageUrl }}
               style={styles.photo}
@@ -141,6 +157,8 @@ export default function ProductScreen() {
               key={group.id}
               style={[
                 styles.group,
+                styles.groupCard,
+                { backgroundColor: cardBackground(palette), borderColor: palette.border },
                 groupDepth(group) > 0
                   ? [styles.nested, { paddingLeft: NESTED_INDENT * groupDepth(group) }]
                   : null,
@@ -148,7 +166,9 @@ export default function ProductScreen() {
               accessibilityRole={stepper ? undefined : 'radiogroup'}
             >
               <View style={styles.groupHead}>
-                <Text style={[styles.groupTitle, { color: palette.text }]}>{group.name}</Text>
+                <Text style={[styles.groupTitle, titleStyle(brand), { color: palette.text }]}>
+                  {group.name}
+                </Text>
                 <Text
                   style={[
                     styles.badge,
@@ -240,8 +260,14 @@ export default function ProductScreen() {
           );
         })}
 
-        <View style={styles.group}>
-          <Text style={[styles.groupTitle, { color: palette.text }]}>
+        <View
+          style={[
+            styles.group,
+            styles.groupCard,
+            { backgroundColor: cardBackground(palette), borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.groupTitle, titleStyle(brand), { color: palette.text }]}>
             {messages.product.instructions}
           </Text>
           <TextInput
@@ -255,8 +281,14 @@ export default function ProductScreen() {
           />
         </View>
 
-        <View style={styles.group}>
-          <Text style={[styles.groupTitle, { color: palette.text }]}>
+        <View
+          style={[
+            styles.group,
+            styles.groupCard,
+            { backgroundColor: cardBackground(palette), borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.groupTitle, titleStyle(brand), { color: palette.text }]}>
             {messages.product.allergens}
           </Text>
           <Text style={{ color: palette.textMuted }}>
@@ -326,17 +358,29 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 8, paddingBottom: 32 },
   close: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' },
   closeText: { fontSize: 16, fontWeight: '600' },
-  photoBox: { backgroundColor: '#FFFFFF', height: 260, padding: 12, overflow: 'hidden' },
+  photoBox: { height: 260, padding: 12, overflow: 'hidden' },
   photo: { width: '100%', height: '100%' },
   giftBanner: { padding: 12, borderRadius: 12, fontWeight: '800', overflow: 'hidden' },
-  title: { fontSize: 26, fontWeight: '700', marginTop: 8 },
-  base: { fontSize: 18, fontWeight: '600' },
-  group: { marginTop: 20, gap: 6 },
+  title: { fontSize: 34, lineHeight: 42, marginTop: 8 },
+  base: { fontSize: 20, fontWeight: '800' },
+  group: { marginTop: 16, gap: 6 },
+  groupCard: {
+    padding: 16,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   /** Étape imbriquée d'une formule : en retrait sous l'option qui l'ouvre. */
   nested: { marginTop: 8 },
-  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  groupTitle: { fontSize: 18, fontWeight: '700' },
+  groupHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  groupTitle: { fontSize: 20, lineHeight: 26, flexShrink: 1 },
   badge: {
+    flexShrink: 0,
+    marginTop: 3,
     fontSize: 12,
     fontWeight: '700',
     paddingHorizontal: 8,
