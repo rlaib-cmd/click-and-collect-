@@ -29,6 +29,7 @@ import {
   createSql,
   createPostgresSplash360Gate,
   createPostgresOtpStore,
+  createPostgresMemberConsentStore,
   createPostgresMemberSessionStore,
   createPostgresProximityStore,
   createPostgresSplash360WebhookStore,
@@ -216,6 +217,7 @@ const app = createApp({
         loyalty,
         loyaltyLedger: youfidStore,
         memberSessions: createPostgresMemberSessionStore(sql),
+        memberConsents: createPostgresMemberConsentStore(sql),
         proximity: createPostgresProximityStore(sql),
         loyaltyDemoLogin: env.LOYALTY_DEMO_LOGIN === '1' && env.APP_ENV !== 'production',
         ...(env.LOYALTY_OTP === '1'

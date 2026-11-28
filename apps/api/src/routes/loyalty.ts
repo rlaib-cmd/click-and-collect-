@@ -1,6 +1,7 @@
 import type {
   AdminStore,
   AmbassadorStore,
+  MemberConsentStore,
   MemberSessionStore,
   ProximityStore,
   StripeCustomerStore,
@@ -13,15 +14,23 @@ import {
   type LoyaltyTenant,
   type MemberProfileUpdate,
 } from '@splash360/api-loyalty';
-import { reservedRewardPoints } from '@splash360/core';
+import {
+  consentState,
+  preferenceChanges,
+  reservedRewardPoints,
+  signupConsentRecords,
+  type SignupConsents,
+} from '@splash360/core';
 import {
   loyaltyJoinRequestSchema,
+  memberConsentsUpdateSchema,
   memberProfileUpdateSchema,
   loyaltyLoginRequestSchema,
   otpStartRequestSchema,
   otpVerifyRequestSchema,
   type LoyaltyProgramDto,
   type LoyaltySession,
+  type MemberConsentsDto,
   type MemberOrdersDto,
   type OtpStartResponse,
 } from '@splash360/contracts';
@@ -55,6 +64,11 @@ export interface LoyaltyRoutesDeps {
   readonly proximity?: ProximityStore | undefined;
   readonly cardGateway?: CardGateway | undefined;
   readonly stripeCustomers?: StripeCustomerStore | undefined;
+  /**
+   * Consentements du membre (RGPD, ADR 0032) : preuve des acceptations de l'inscription et des
+   * préférences de communication ; absent = rien n'est journalisé, préférences indisponibles.
+   */
+  readonly memberConsents?: MemberConsentStore | undefined;
 }
 
 /** Commandes en cours avec cadeau : leurs points sont réservés (ADR 0013). */
@@ -134,6 +148,11 @@ export function registerLoyaltyRoutes(app: Hono<Env>, deps: LoyaltyRoutesDeps & 
     return reservedRewardPoints(holds, deps.now?.() ?? new Date());
   }
 
+  /** Preuve des acceptations de l'inscription (article 7.1), une fois le compte créé. */
+  async function recordSignupConsents(tenantId: string, memberId: string, input: SignupConsents) {
+    await deps.memberConsents?.record(tenantId, memberId, signupConsentRecords(input));
+  }
+
   async function view(
     ctx: NonNullable<Awaited<ReturnType<typeof context>>>,
     member: LoyaltyMember,
@@ -209,6 +228,7 @@ export function registerLoyaltyRoutes(app: Hono<Env>, deps: LoyaltyRoutesDeps & 
     if (!created && !deps.loyaltyDemoLogin) {
       return apiError(c, 'conflict', 'Cet e-mail a déjà un compte fidélité');
     }
+    await recordSignupConsents(ctx.tenant.id, member.id, parsed.data);
     return session(c, member.id, created);
   });
 
@@ -264,7 +284,7 @@ export function registerLoyaltyRoutes(app: Hono<Env>, deps: LoyaltyRoutesDeps & 
     if (!parsed.success) return apiError(c, 'invalid_request', 'Code invalide');
     const ctx = await context(c);
     if (!ctx) return apiError(c, 'not_found', 'Pas de club fidélité');
-    const { channel, identifier, code, name, acceptedTerms } = parsed.data;
+    const { channel, identifier, code, name, acceptedTerms, ...consents } = parsed.data;
     const v = await verifyOtp(otp, ctx.tenant.id, channel, identifier, code);
     if (!v.ok) {
       return v.error === 'otp_expired'
@@ -302,6 +322,7 @@ export function registerLoyaltyRoutes(app: Hono<Env>, deps: LoyaltyRoutesDeps & 
       deps,
     );
     if (joined instanceof Response) return joined;
+    await recordSignupConsents(ctx.tenant.id, joined.member.id, { acceptedTerms, ...consents });
     return session(c, joined.member.id, joined.created, true);
   });
 
@@ -335,6 +356,41 @@ export function registerLoyaltyRoutes(app: Hono<Env>, deps: LoyaltyRoutesDeps & 
         : apiError(c, 'unauthorized', 'Session fidélité invalide');
     c.header('Cache-Control', 'no-store');
     return c.json(await view(ctx, result.member));
+  });
+
+  /**
+   * Préférences de communication et documents acceptés (RGPD, ADR 0032) : lecture, puis retrait
+   * ou accord canal par canal (journalisés avec la source « account »).
+   */
+  async function consentsView(tenantId: string, memberId: string): Promise<MemberConsentsDto> {
+    return consentState((await deps.memberConsents?.current(tenantId, memberId)) ?? []);
+  }
+
+  app.get('/:subdomain/loyalty/me/consents', async (c) => {
+    const tenantId = c.get('tenant').id;
+    const memberId = await authenticateMember(deps, tenantId, bearerMember(c));
+    if (!memberId) return apiError(c, 'unauthorized', 'Session fidélité invalide');
+    if (!deps.memberConsents) return apiError(c, 'not_found', 'Préférences indisponibles');
+    c.header('Cache-Control', 'no-store');
+    return c.json(await consentsView(tenantId, memberId));
+  });
+
+  app.patch('/:subdomain/loyalty/me/consents', async (c) => {
+    const tenantId = c.get('tenant').id;
+    const memberId = await authenticateMember(deps, tenantId, bearerMember(c));
+    if (!memberId) return apiError(c, 'unauthorized', 'Session fidélité invalide');
+    const store = deps.memberConsents;
+    if (!store) return apiError(c, 'not_found', 'Préférences indisponibles');
+    const parsed = memberConsentsUpdateSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return apiError(c, 'invalid_request', 'Préférences invalides');
+    const ctx = await context(c);
+    if (!ctx) return apiError(c, 'not_found', 'Pas de club fidélité');
+    if (!(await ctx.provider.getMember(ctx.tenant, memberId)))
+      return apiError(c, 'unauthorized', 'Session fidélité invalide');
+    const current = await consentsView(tenantId, memberId);
+    await store.record(tenantId, memberId, preferenceChanges(current, parsed.data, 'account'));
+    c.header('Cache-Control', 'no-store');
+    return c.json(await consentsView(tenantId, memberId));
   });
 
   /**

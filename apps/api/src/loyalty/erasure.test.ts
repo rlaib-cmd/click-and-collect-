@@ -43,6 +43,12 @@ function setup(options: { exists?: boolean; failCards?: boolean } = {}) {
         return Promise.resolve({ deletedEntries: 2, anonymisedEntries: 1 });
       },
     },
+    memberConsents: {
+      forgetMember: () => {
+        steps.push('consents');
+        return Promise.resolve(6);
+      },
+    },
     audit: (e) => {
       audit.push({ action: e.action, actor: e.actor.email, detail: e.detail });
       return Promise.resolve();
@@ -62,13 +68,18 @@ describe('effacement d’un membre (ADR 0028)', () => {
     expect(await s.cards.gateway.cardCustomer('pm_1')).toBeNull();
     expect(await s.cards.gateway.cardCustomer('pm_2')).toBeNull();
     expect(await s.customers.find(TENANT.id, MEMBER)).toBeNull();
-    expect(s.steps).toEqual(['ambassador', 'proximity', 'member']);
+    expect(s.steps).toEqual(['ambassador', 'proximity', 'consents', 'member']);
     expect(await s.sessions.current(TENANT.id, MEMBER)).toBe(1);
     expect(s.audit).toEqual([
       {
         action: 'loyalty.member.delete',
         actor: 'client',
-        detail: { cardsDetached: 2, ambassadorEntriesDeleted: 2, ambassadorEntriesAnonymised: 1 },
+        detail: {
+          cardsDetached: 2,
+          ambassadorEntriesDeleted: 2,
+          ambassadorEntriesAnonymised: 1,
+          consentsAnonymised: 6,
+        },
       },
     ]);
   });

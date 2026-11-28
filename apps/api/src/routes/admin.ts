@@ -1,7 +1,9 @@
 import type { LoyaltyProvider, YoufidRegistry, YoufidStore } from '@splash360/api-loyalty';
 import { MenuUnavailableError, type MenuCache } from '@splash360/api-menu';
 import {
+  can,
   canAssignRole,
+  consentState,
   menuForMode,
   normalizePromoCode,
   roleNeedsRestaurant,
@@ -42,6 +44,7 @@ import { DEFAULT_THEME, themeChanges } from '@splash360/theme';
 import type {
   AmbassadorStore,
   AdminStore,
+  MemberConsentStore,
   MemberSessionStore,
   StripeCustomerStore,
   PromoAdminStore,
@@ -114,6 +117,11 @@ export interface AdminRoutesDeps extends NotifyDeps {
   readonly proximity?: ProximityStore | undefined;
   /** Effacement d'un membre (ADR 0028) : sessions révoquées, cartes enregistrées détachées. */
   readonly memberSessions?: MemberSessionStore | undefined;
+  /**
+   * Consentements des membres (ADR 0032) : affichés dans la liste du club aux rôles qui voient le
+   * fichier clients, anonymisés à l'effacement.
+   */
+  readonly memberConsents?: MemberConsentStore | undefined;
   readonly cardGateway?: CardGateway | undefined;
   readonly stripeCustomers?: StripeCustomerStore | undefined;
   /** Comptes YouFID du serveur (lot 21) ; null : aucun compte configuré. */
@@ -1213,8 +1221,18 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     const cl = await club(c);
     if (!cl) return apiError(c, 'not_found', 'Pas de club fidélité');
     const search = c.req.query('q')?.trim().slice(0, 100) || null;
-    const members: ClubMemberDto[] = (await cl.provider.listMembers(cl.ref, search, 200)).map(
-      (m) => ({
+    const list = await cl.provider.listMembers(cl.ref, search, 200);
+    // Consentements (ADR 0032) : seulement pour les rôles qui voient le fichier clients.
+    const consents =
+      deps.memberConsents && can(ctx(c).staff.role, 'customers')
+        ? await deps.memberConsents.currentForMembers(
+            tenantId(c),
+            list.map((m) => m.id),
+          )
+        : null;
+    const members: ClubMemberDto[] = list.map((m) => {
+      const state = consents ? consentState(consents.get(m.id) ?? []) : null;
+      return {
         id: m.id,
         name: m.name,
         email: m.email,
@@ -1222,8 +1240,15 @@ export function adminRoutes(deps: AdminRoutesDeps) {
         points: m.points,
         cardCode: m.cardCode,
         createdAt: m.createdAt,
-      }),
-    );
+        consents: state
+          ? {
+              marketingSms: state.marketingSms,
+              marketingEmail: state.marketingEmail,
+              termsAcceptedAt: state.termsAcceptedAt,
+            }
+          : null,
+      };
+    });
     return c.json({ members });
   });
 

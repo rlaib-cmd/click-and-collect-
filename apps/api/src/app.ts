@@ -1,4 +1,5 @@
 import type {
+  MemberConsentStore,
   MemberSessionStore,
   PosSalesStore,
   ProximityStore,
@@ -121,6 +122,8 @@ export interface AppDeps {
   readonly youfid?: AdminRoutesDeps['youfid'];
   /** Version de session des membres du club (audit M4). */
   readonly memberSessions?: MemberSessionStore;
+  /** Consentements des membres du club (RGPD, ADR 0032) ; absent = non journalisés. */
+  readonly memberConsents?: MemberConsentStore;
   /** Ambassadeur (lot 15, ADR 0019) ; absent = fonction désactivée. */
   readonly ambassador?: AmbassadorStore;
   /** Analyse de la photo ambassadeur (lot 17) ; absente = vérification manuelle par l'équipe. */
@@ -256,6 +259,8 @@ export function createApp(input: AppDeps) {
   }
   // « Supprimer mon compte » (ADR 0028) : même plafond que la connexion au club.
   app.on('DELETE', '/v1/tenants/:s/loyalty/me', strict);
+  // Préférences de communication (ADR 0032) : chaque changement ajoute une ligne au journal.
+  app.on('PATCH', '/v1/tenants/:s/loyalty/me/consents', strict);
   // Analyse de photo (appel payant à l'IA) : plafond propre, plus bas.
   // Lecture du ticket photographié (lot 20) : même plafond, compté à part.
   for (const path of [
@@ -415,6 +420,7 @@ export function createApp(input: AppDeps) {
       loyaltyLedger: deps.loyaltyLedger,
       proximity: deps.proximity,
       memberSessions: deps.memberSessions,
+      memberConsents: deps.memberConsents,
       cardGateway: deps.cardGateway,
       stripeCustomers: deps.stripeCustomers,
       youfid: deps.youfid ?? null,

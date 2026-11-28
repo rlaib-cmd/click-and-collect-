@@ -39,6 +39,7 @@ import {
   createPostgresSplash360Gate,
   type Sql,
   createPostgresOtpStore,
+  createPostgresMemberConsentStore,
   createPostgresMemberSessionStore,
   createPostgresProximityStore,
   createPostgresSplash360WebhookStore,
@@ -303,6 +304,7 @@ function build() {
     loyaltyLedger: youfidStore,
     youfid,
     memberSessions: createPostgresMemberSessionStore(sql),
+    memberConsents: createPostgresMemberConsentStore(sql),
     proximity: createPostgresProximityStore(sql),
     // Webhooks Splash360 (lot 23) : réponse immédiate, traitement confié à `background`.
     splash360Webhooks: createPostgresSplash360WebhookStore(sql),
