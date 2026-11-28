@@ -13,13 +13,19 @@ ni de dépendance native n'est permis.
 
 ## Décisions
 
-- **Navigation à quatre onglets** : Accueil, Mon QR (sans club : masqué), Commandes, Mon compte.
-  Avantages et le parcours de commande restent des écrans du navigateur d'onglets, hors de la barre :
-  le parcours allume « Accueil », le suivi d'une commande allume « Commandes ». L'onglet actif porte
-  une pastille de la couleur de l'enseigne.
+- **Navigation à cinq onglets** (deuxième tour, comparaison McDonald's / Burger King) : Accueil,
+  Commander (parcours de commande existant), Ma carte (sans club : masqué), Commandes, Compte
+  (libellé court ; l'écran reste « Mon compte »). Avantages reste hors de la barre. Le suivi d'une
+  commande allume « Commandes ». L'onglet actif porte une pastille de la couleur de l'enseigne.
 - **Police d'affichage** : Anton (`@expo-google-fonts/anton`, chargée par `expo-font`, déjà présent)
-  pour les titres, les grands chiffres et les boutons, via `titleStyle` / `displayText`. Le texte
-  courant garde la police système.
+  réservée au titre du produit à la une (et son prix), aux grands chiffres (points, numéro de
+  commande) et aux titres d'écran (`displayText`). Partout ailleurs (`titleStyle`, `strongText`) :
+  police système en gras, casse normale.
+- **Accueil** : en-tête compact au logo centré ; bandeau sombre du club (membre : club, points,
+  « Salut … › » vers Ma carte ; visiteur : « Rejoins le club · N points offerts › ») ; ligne de
+  retrait (mode du panier · ville du restaurant, « Changer › ») ; produit à la une posé sur la
+  couleur de l'enseigne, sans cadre ; carrousel « La carte » des catégories (photo du premier
+  produit), qui ouvre la carte sur la catégorie (paramètre `category` de l'écran carte).
 - **Primitives** dans `components/ui/` : échelles (`space`, `radius`), ombre douce, `Card`, `Ticket`
   (ticket perforé à talon), `ListRow`, `ScreenTitle`, `SectionHeader`. Les couleurs viennent
   uniquement de la palette (`pageBackground` = gris neutre `surface`, cartes sur `background`, bloc
