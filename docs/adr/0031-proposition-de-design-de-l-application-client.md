@@ -1,6 +1,6 @@
 # ADR 0031 — Proposition de design de l'application client
 
-- Statut : proposée (28 novembre 2026), en attente de l'avis du propriétaire
+- Statut : acceptée (29 novembre 2026, « go design » du propriétaire) ; proposée le 28 novembre 2026
 - Liens : maquette du propriétaire (trois puis quatre écrans : Accueil, Mon QR, Ma commande, Mon
   compte) ; branche locale `design-proposition` ; aperçu web sur l'alias EAS Hosting `design`
   (recette uniquement).
