@@ -11,6 +11,7 @@ import {
   PrimaryButton,
   Screen,
   cardBackground,
+  displayText,
   onInk,
   pageBackground,
   radius,
@@ -62,7 +63,7 @@ export default function CartScreen() {
       >
         <BackButton />
         <Text
-          style={[styles.title, titleStyle(brand), { color: palette.text }]}
+          style={[styles.title, displayText(brand), { color: palette.text }]}
           accessibilityRole="header"
         >
           {messages.cart.title}
@@ -225,7 +226,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   promoText: { fontSize: 12, fontWeight: '800' },
-  name: { fontSize: 18, lineHeight: 24 },
+  name: { fontSize: 16, lineHeight: 21 },
   priceCol: { alignItems: 'flex-end', gap: 2 },
   price: { fontSize: 16, fontWeight: '600' },
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
@@ -248,7 +249,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  subtotalLabel: { fontSize: 22, lineHeight: 28 },
+  subtotalLabel: { fontSize: 18, lineHeight: 24 },
   minimum: { marginTop: 12, fontSize: 15, fontWeight: '600' },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
 });

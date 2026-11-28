@@ -13,7 +13,18 @@ export const radius = { sm: 12, md: 16, lg: 24, pill: 999 } as const;
 /** Police condensée des titres et des grands chiffres (chargée dans `app/_layout.tsx`). */
 export const DISPLAY_FONT = 'Anton_400Regular';
 
-/** Titre en police d'affichage ; majuscules si l'enseigne le demande. */
+/**
+ * Texte appuyé courant (cartes, lignes, titres de section, boutons) : police système en gras,
+ * casse normale. `_style` garde la même signature que `displayText`.
+ */
+export function strongText(_style?: ThemeStyle): TextStyle {
+  return { fontWeight: '800' };
+}
+
+/**
+ * Police d'affichage, réservée au titre du produit à la une, aux grands chiffres (points, numéro
+ * de commande) et aux titres d'écran ; majuscules si l'enseigne le demande.
+ */
 export function displayText(style: ThemeStyle): TextStyle {
   return {
     fontFamily: DISPLAY_FONT,

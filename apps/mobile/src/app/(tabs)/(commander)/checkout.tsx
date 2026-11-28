@@ -16,7 +16,14 @@ import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { Chip } from '@/components/Chip';
 import { PaymentMethodCards } from '@/components/PaymentMethodCards';
 import { SetupSummary } from '@/components/SetupSummary';
-import { BackButton, ErrorState, Loading, PrimaryButton, Screen } from '@/components/ui';
+import {
+  BackButton,
+  ErrorState,
+  Loading,
+  PrimaryButton,
+  Screen,
+  displayText,
+} from '@/components/ui';
 import { firstMissing } from '@/lib/checkout';
 import { formatPrice } from '@/lib/format';
 import { listSavedPromos } from '@/orders/promos';
@@ -215,7 +222,7 @@ export default function CheckoutScreen() {
       >
         <BackButton />
         <Text
-          style={[styles.title, titleStyle(brand), { color: palette.text }]}
+          style={[styles.title, displayText(brand), { color: palette.text }]}
           accessibilityRole="header"
         >
           {messages.checkout.title}
@@ -798,7 +805,7 @@ const styles = StyleSheet.create({
   },
   giftImage: { width: 36, height: 36 },
   content: { padding: 16, gap: 12, paddingBottom: 32 },
-  title: { fontSize: 26, fontWeight: '700' },
+  title: { fontSize: 32, lineHeight: 40 },
   section: { gap: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   lineName: { flex: 1, fontSize: 16 },

@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   body: { paddingHorizontal: 12, paddingBottom: 12, gap: 4, flexGrow: 1 },
-  name: { fontSize: 18, lineHeight: 23 },
+  name: { fontSize: 15, lineHeight: 20 },
   description: { fontSize: 12, lineHeight: 16 },
   footer: { marginTop: 'auto', paddingTop: 8, alignItems: 'flex-start' },
   priceChip: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },

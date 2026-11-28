@@ -21,9 +21,9 @@ import {
   Loading,
   PrimaryButton,
   ScreenTitle,
-  displayText,
   pageBackground,
   space,
+  strongText,
 } from '@/components/ui';
 import { Icon } from '@/components/icons';
 import { formatTime } from '@/lib/dates';
@@ -124,7 +124,7 @@ export default function OrderScreen() {
         {points > 0 && !['cancelled', 'refunded'].includes(order.status) ? (
           <Card style={styles.pointsCard}>
             <Icon name="star" color={palette.text} size={26} />
-            <Text style={[styles.points, displayText(brand), { color: palette.text }]}>
+            <Text style={[styles.points, strongText(brand), { color: palette.text }]}>
               {messages.orders.pointsEarned(points)}
             </Text>
           </Card>
@@ -133,7 +133,7 @@ export default function OrderScreen() {
         <Card style={styles.summary}>
           <View style={styles.summaryHead}>
             <Icon name="receipt" color={palette.text} size={22} />
-            <Text style={[styles.summaryTitle, displayText(brand), { color: palette.text }]}>
+            <Text style={[styles.summaryTitle, strongText(brand), { color: palette.text }]}>
               {messages.orders.details}
             </Text>
           </View>
@@ -190,10 +190,10 @@ export default function OrderScreen() {
             </View>
           ) : null}
           <View style={[styles.line, styles.totalLine, { borderColor: palette.border }]}>
-            <Text style={[styles.total, displayText(brand), { color: palette.text }]}>
+            <Text style={[styles.total, strongText(brand), { color: palette.text }]}>
               {messages.checkout.total}
             </Text>
-            <Text style={[styles.total, displayText(brand), { color: palette.text }]}>
+            <Text style={[styles.total, strongText(brand), { color: palette.text }]}>
               {formatPrice(order.totals.totalCents)}
             </Text>
           </View>
@@ -380,9 +380,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     minHeight: 64,
   },
-  points: { fontSize: 26, lineHeight: 34 },
+  points: { fontSize: 20, lineHeight: 26 },
   summaryHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: 4 },
-  summaryTitle: { fontSize: 20, lineHeight: 26 },
+  summaryTitle: { fontSize: 17, lineHeight: 22 },
   totalLine: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm, marginTop: 4 },
   price: { alignItems: 'flex-end', gap: 2 },
   pickupTitle: { fontSize: 22 },
@@ -402,5 +402,5 @@ const styles = StyleSheet.create({
   dot: { width: 14, height: 14, borderRadius: 7 },
   summary: { padding: space.lg, gap: 8 },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  total: { fontSize: 20, lineHeight: 26 },
+  total: { fontSize: 18, lineHeight: 24 },
 });

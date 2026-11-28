@@ -22,6 +22,7 @@ import {
   pageBackground,
   radius,
   space,
+  strongText,
 } from '@/components/ui';
 import { useCart } from '@/cart/CartProvider';
 import { farewellMessage } from '@/loyalty/account-deletion';
@@ -70,7 +71,7 @@ export default function HomeScreen() {
             <View style={styles.headerName}>
               <TenantLogo size={38} />
               <Text
-                style={[styles.brandName, displayText(style), { color: palette.text }]}
+                style={[styles.brandName, strongText(style), { color: palette.text }]}
                 accessibilityRole="header"
               >
                 {config.tenant.name}
@@ -114,7 +115,7 @@ export default function HomeScreen() {
         <OrderShortcuts />
 
         {member ? (
-          <Text style={[styles.hello, displayText(style), { color: palette.text }]}>
+          <Text style={[styles.hello, strongText(style), { color: palette.text }]}>
             {t.hello(member.name)}
           </Text>
         ) : null}
@@ -160,7 +161,7 @@ export default function HomeScreen() {
                         </View>
                       </View>
                       <Text
-                        style={[styles.tileName, displayText(style), { color: palette.text }]}
+                        style={[styles.tileName, strongText(style), { color: palette.text }]}
                         numberOfLines={2}
                       >
                         {r.name}
@@ -284,7 +285,7 @@ const styles = StyleSheet.create({
   orderButton: { minHeight: 60 },
   farewell: { padding: 14 },
   farewellInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  hello: { fontSize: 22, lineHeight: 28, marginTop: space.sm },
+  hello: { fontSize: 18, lineHeight: 24, marginTop: space.sm },
   link: { minHeight: 44, justifyContent: 'center' },
   grid: { flexDirection: 'row', gap: space.md },
   tilePress: { flex: 1 },
@@ -306,5 +307,5 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   costText: { fontSize: 12, fontWeight: '800' },
-  tileName: { fontSize: 18, lineHeight: 23, paddingHorizontal: space.xs, paddingBottom: space.xs },
+  tileName: { fontSize: 15, lineHeight: 20, paddingHorizontal: space.xs, paddingBottom: space.xs },
 });

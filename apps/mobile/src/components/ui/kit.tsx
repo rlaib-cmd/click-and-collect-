@@ -2,7 +2,15 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from '@/components/icons';
 import { useTenant } from '@/tenant/TenantProvider';
-import { cardBackground, displayText, pageBackground, radius, softShadow, space } from './tokens';
+import {
+  cardBackground,
+  displayText,
+  pageBackground,
+  radius,
+  softShadow,
+  space,
+  strongText,
+} from './tokens';
 
 /** Carte blanche à ombre douce, posée sur le fond gris des écrans. */
 export function Card({
@@ -54,7 +62,7 @@ export function SectionHeader({
   return (
     <View style={styles.sectionHead}>
       <Text
-        style={[styles.sectionTitle, displayText(style), { color: palette.text }]}
+        style={[styles.sectionTitle, strongText(style), { color: palette.text }]}
         accessibilityRole="header"
       >
         {title}
@@ -135,7 +143,7 @@ export function ListRow({
     >
       <Icon name={icon} color={palette.text} size={26} />
       <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, displayText(style), { color: palette.text }]}>{title}</Text>
+        <Text style={[styles.rowTitle, strongText(style), { color: palette.text }]}>{title}</Text>
         {subtitle ? (
           <Text style={[styles.rowSubtitle, { color: palette.textMuted }]} numberOfLines={1}>
             {subtitle}
@@ -161,7 +169,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.md,
   },
-  sectionTitle: { fontSize: 24, lineHeight: 30, flexShrink: 1 },
+  sectionTitle: { fontSize: 20, lineHeight: 26, flexShrink: 1 },
   sectionLink: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44 },
   sectionAction: { fontWeight: '700', fontSize: 14 },
   ticket: { borderRadius: radius.lg },
@@ -209,6 +217,6 @@ const styles = StyleSheet.create({
     minHeight: 64,
   },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 19, lineHeight: 26 },
+  rowTitle: { fontSize: 17, lineHeight: 22 },
   rowSubtitle: { fontSize: 14 },
 });

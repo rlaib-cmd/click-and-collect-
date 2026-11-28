@@ -2,11 +2,14 @@ import type { ThemeStyle } from '@splash360/theme';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type TextStyle } from 'react-native';
 import { useTenant } from '@/tenant/TenantProvider';
-import { displayText } from './ui/tokens';
+import { strongText } from './ui/tokens';
 
-/** Titres : police d'affichage condensée, en majuscules si l'enseigne le demande. */
+/**
+ * Titres courants (produits, sections, cartes) : police système en gras, casse normale. La police
+ * d'affichage (`displayText`) est réservée aux titres d'écran et aux grands chiffres.
+ */
 export function titleStyle(style: ThemeStyle): TextStyle {
-  return displayText(style);
+  return strongText(style);
 }
 
 const CHECKER_SIZE = 10;

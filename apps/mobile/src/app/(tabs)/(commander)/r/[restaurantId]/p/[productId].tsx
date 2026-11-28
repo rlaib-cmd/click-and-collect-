@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   photoBox: { height: 260, padding: 12, overflow: 'hidden' },
   photo: { width: '100%', height: '100%' },
   giftBanner: { padding: 12, borderRadius: 12, fontWeight: '800', overflow: 'hidden' },
-  title: { fontSize: 34, lineHeight: 42, marginTop: 8 },
+  title: { fontSize: 26, lineHeight: 32, marginTop: 8 },
   base: { fontSize: 20, fontWeight: '800' },
   group: { marginTop: 16, gap: 6 },
   groupCard: {
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  groupTitle: { fontSize: 20, lineHeight: 26, flexShrink: 1 },
+  groupTitle: { fontSize: 17, lineHeight: 22, flexShrink: 1 },
   badge: {
     flexShrink: 0,
     marginTop: 3,

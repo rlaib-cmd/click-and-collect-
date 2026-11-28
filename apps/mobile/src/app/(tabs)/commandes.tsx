@@ -12,9 +12,9 @@ import {
   ListRow,
   PrimaryButton,
   ScreenTitle,
-  displayText,
   pageBackground,
   space,
+  strongText,
 } from '@/components/ui';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import type { SavedOrder } from '@/orders/storage';
@@ -120,9 +120,7 @@ function PointsRow({ order }: { order: SavedOrder }) {
         style={styles.pointsRow}
       >
         <Icon name="receipt" color={palette.text} size={28} />
-        <Text style={[styles.pointsText, displayText(style), { color: palette.text }]}>
-          {label}
-        </Text>
+        <Text style={[styles.pointsText, strongText(style), { color: palette.text }]}>{label}</Text>
         <Icon name="chevron" color={palette.text} size={20} />
       </Pressable>
     </Card>
@@ -133,7 +131,7 @@ function SectionLabel({ children }: { children: string }) {
   const { palette, style } = useTenant();
   return (
     <Text
-      style={[styles.sectionLabel, displayText(style), { color: palette.text }]}
+      style={[styles.sectionLabel, strongText(style), { color: palette.text }]}
       accessibilityRole="header"
     >
       {children}
@@ -148,7 +146,7 @@ function Empty() {
       <View style={[styles.emptyIcon, { backgroundColor: palette.primary }]}>
         <Icon name="receipt" color={palette.onPrimary} size={44} />
       </View>
-      <Text style={[styles.emptyTitle, displayText(style), { color: palette.text }]}>
+      <Text style={[styles.emptyTitle, strongText(style), { color: palette.text }]}>
         {t.emptyTitle}
       </Text>
       <Text style={[styles.emptyHint, { color: palette.textMuted }]}>{t.emptyHint}</Text>
@@ -171,7 +169,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   section: { gap: space.sm, marginTop: space.sm },
-  sectionLabel: { fontSize: 20, lineHeight: 28 },
+  sectionLabel: { fontSize: 18, lineHeight: 24 },
   pointsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -179,7 +177,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     minHeight: 68,
   },
-  pointsText: { flex: 1, fontSize: 26, lineHeight: 34 },
+  pointsText: { flex: 1, fontSize: 20, lineHeight: 26 },
   empty: { alignItems: 'center', padding: space.xl, gap: space.md },
   emptyIcon: {
     width: 96,
@@ -188,7 +186,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyTitle: { fontSize: 26, lineHeight: 34, textAlign: 'center' },
+  emptyTitle: { fontSize: 20, lineHeight: 26, textAlign: 'center' },
   emptyHint: { textAlign: 'center', fontSize: 15, lineHeight: 21 },
   emptyButton: { alignSelf: 'stretch', marginTop: space.sm },
 });

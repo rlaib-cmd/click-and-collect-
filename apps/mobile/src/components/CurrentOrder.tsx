@@ -9,7 +9,7 @@ import { listSavedOrders, type SavedOrder } from '@/orders/storage';
 import { useTenant } from '@/tenant/TenantProvider';
 import { titleStyle } from './brand';
 import { Icon } from './icons';
-import { cardBackground, displayText, radius, softShadow } from './ui/tokens';
+import { cardBackground, radius, softShadow, strongText } from './ui/tokens';
 
 /** Une commande reste « en cours » sur l'appareil pendant 24 heures au plus. */
 export const ACTIVE_FOR_MS = 24 * 60 * 60 * 1000;
@@ -105,7 +105,7 @@ function ReorderButton({ order }: { order: SavedOrder }) {
     >
       <Icon name="receipt" color={palette.text} size={24} />
       <View style={styles.bannerText}>
-        <Text style={[styles.reorderTitle, displayText(style), { color: palette.text }]}>
+        <Text style={[styles.reorderTitle, strongText(style), { color: palette.text }]}>
           {messages.home.lastOrder}
         </Text>
         {order.summary ? (
@@ -136,6 +136,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     minHeight: 60,
   },
-  reorderTitle: { fontSize: 18, lineHeight: 24 },
+  reorderTitle: { fontSize: 16, lineHeight: 21 },
   reorderAction: { fontSize: 14, fontWeight: '700' },
 });

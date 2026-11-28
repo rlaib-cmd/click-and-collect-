@@ -13,11 +13,11 @@ import {
   Card,
   ListRow,
   ScreenTitle,
-  displayText,
   onInk,
   pageBackground,
   radius,
   space,
+  strongText,
 } from '@/components/ui';
 import { initials } from '@/lib/format';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
@@ -110,13 +110,13 @@ export default function AccountScreen() {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <Text style={[styles.initials, displayText(style), { color: onInk(palette) }]}>
+            <Text style={[styles.initials, strongText(style), { color: onInk(palette) }]}>
               {initials(member.name)}
             </Text>
           </View>
           <View style={styles.identity}>
             <Text
-              style={[styles.name, displayText(style), { color: palette.text }]}
+              style={[styles.name, strongText(style), { color: palette.text }]}
               numberOfLines={1}
               accessibilityRole="header"
             >
@@ -143,7 +143,7 @@ export default function AccountScreen() {
 
       {member ? (
         <Pressable accessibilityRole="button" onPress={logout} style={styles.textLink}>
-          <Text style={[styles.logout, displayText(style), { color: palette.text }]}>
+          <Text style={[styles.logout, strongText(style), { color: palette.text }]}>
             {t.logoutLink}
           </Text>
         </Pressable>
@@ -207,12 +207,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  initials: { fontSize: 36, lineHeight: 44 },
+  initials: { fontSize: 32, lineHeight: 40 },
   identity: { flex: 1, gap: 4 },
-  name: { fontSize: 34, lineHeight: 42 },
+  name: { fontSize: 26, lineHeight: 32 },
   stroke: { width: 96, height: 5, borderRadius: 3, marginBottom: 4 },
   points: { fontSize: 14, fontWeight: '700' },
   ambassador: { paddingHorizontal: space.lg, paddingBottom: space.md },
   textLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
-  logout: { fontSize: 20, lineHeight: 26, textDecorationLine: 'underline' },
+  logout: { fontSize: 17, lineHeight: 22, textDecorationLine: 'underline' },
 });

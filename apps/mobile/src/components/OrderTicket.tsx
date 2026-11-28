@@ -5,7 +5,7 @@ import { useTenant } from '@/tenant/TenantProvider';
 import { Icon } from './icons';
 import { TenantLogo } from './TenantLogo';
 import { Ticket } from './ui/kit';
-import { displayText } from './ui/tokens';
+import { displayText, strongText } from './ui/tokens';
 
 const t = messages.orders;
 
@@ -38,7 +38,7 @@ export function OrderTicket({
       stubColor={palette.primary}
       stub={
         <>
-          <Text style={[styles.stubTitle, displayText(style), { color: palette.onPrimary }]}>
+          <Text style={[styles.stubTitle, strongText(style), { color: palette.onPrimary }]}>
             {order.mode === 'delivery' ? t.delivery : t.counter}
           </Text>
           {restaurantName ? (
@@ -56,7 +56,7 @@ export function OrderTicket({
             <Icon name="check" color={palette.onPrimary} size={18} />
           </View>
         ) : null}
-        <Text style={[styles.statusText, displayText(style), { color: palette.text }]}>
+        <Text style={[styles.statusText, strongText(style), { color: palette.text }]}>
           {messages.order.status[order.status]}
         </Text>
       </View>
@@ -84,8 +84,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusText: { fontSize: 26, lineHeight: 34, flexShrink: 1, textAlign: 'center' },
+  statusText: { fontSize: 22, lineHeight: 28, flexShrink: 1, textAlign: 'center' },
   number: { textAlign: 'center', includeFontPadding: false },
-  stubTitle: { fontSize: 32, lineHeight: 42, textAlign: 'center' },
+  stubTitle: { fontSize: 24, lineHeight: 30, textAlign: 'center' },
   stubText: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
 });

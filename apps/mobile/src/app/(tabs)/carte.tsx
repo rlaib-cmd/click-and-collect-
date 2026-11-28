@@ -15,6 +15,7 @@ import {
   pageBackground,
   radius,
   space,
+  strongText,
 } from '@/components/ui';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { usablePoints } from '@/loyalty/points';
@@ -51,7 +52,7 @@ export default function CardScreen() {
           <Ticket
             stub={
               <>
-                <Text style={[styles.member, displayText(style), { color: palette.text }]}>
+                <Text style={[styles.member, strongText(style), { color: palette.text }]}>
                   {member.name}
                 </Text>
                 <Text style={{ color: palette.textMuted, fontSize: 13 }} selectable>
@@ -87,7 +88,7 @@ export default function CardScreen() {
                 { borderColor: palette.background, opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Text style={[styles.giftsText, displayText(style), { color: palette.background }]}>
+              <Text style={[styles.giftsText, strongText(style), { color: palette.background }]}>
                 {q.seeGifts}
               </Text>
             </Pressable>
@@ -112,7 +113,7 @@ const styles = StyleSheet.create({
   },
   qrBox: { backgroundColor: '#FFFFFF', padding: 10, borderRadius: radius.sm },
   hint: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  member: { fontSize: 20, lineHeight: 26 },
+  member: { fontSize: 18, lineHeight: 24 },
   balance: {
     borderRadius: radius.lg,
     alignItems: 'center',
@@ -131,5 +132,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  giftsText: { fontSize: 20, lineHeight: 26 },
+  giftsText: { fontSize: 16, lineHeight: 21 },
 });

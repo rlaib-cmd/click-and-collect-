@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } 
 import { messages } from '@splash360/i18n';
 import { router } from 'expo-router';
 import { useTenant } from '@/tenant/TenantProvider';
-import { displayText, onInk } from './tokens';
+import { onInk, strongText } from './tokens';
 
 export { Card, ListRow, ScreenTitle, SectionHeader, Ticket } from './kit';
 export * from './tokens';
@@ -44,7 +44,7 @@ export function PrimaryButton({
       <Text
         style={[
           styles.primaryText,
-          displayText(brand),
+          strongText(brand),
           {
             color: disabled ? palette.textMuted : ink ? onInk(palette) : palette.onPrimary,
           },
@@ -95,8 +95,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryText: { fontSize: 20, lineHeight: 26 },
-  primaryLong: { fontSize: 16, lineHeight: 22 },
+  primaryText: { fontSize: 17, lineHeight: 22 },
+  primaryLong: { fontSize: 15, lineHeight: 20 },
 });
 
 /**
