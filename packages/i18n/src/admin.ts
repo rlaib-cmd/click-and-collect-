@@ -348,6 +348,7 @@ export const adminFr = {
     split: 'Retrait / livraison',
     byDay: 'Par jour',
     byRestaurant: 'Par restaurant',
+    allRestaurants: 'Tous les restaurants',
   },
   design: {
     logo: 'URL du logo (https)',
@@ -869,6 +870,13 @@ export const adminFr = {
     open: 'Ouvrir',
     created: (email: string) =>
       `Enseigne créée. Invitation envoyée à ${email} pour choisir son mot de passe.`,
+    editButton: 'Modifier',
+    edit: 'Modifier l’enseigne',
+    updated: 'Enseigne modifiée.',
+    splash360IdHint:
+      'L’identifiant Splash360 relie l’enseigne à sa fidélité et à sa caisse chez Splash360 : ne le changez qu’à la demande de Splash360.',
+    confirmSplash360Id: (name: string) =>
+      `Changer l’identifiant Splash360 de ${name} ? La fidélité et la caisse utiliseront le nouvel identifiant.`,
     youfidTest: 'Tester YouFID',
     youfidOk: (merchantId: number, rewards: number, secType: string) =>
       `YouFID connecté : marchand n° ${merchantId}, ${rewards} cadeau(x), sécurité ${secType}.`,

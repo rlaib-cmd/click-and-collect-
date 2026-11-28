@@ -4,6 +4,7 @@ import {
   createTenantSchema,
   invitationSchema,
   tenantSummarySchema,
+  updateTenantSchema,
   type TenantSummaryDto,
 } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
@@ -59,6 +60,10 @@ export default function ConsolePage() {
   const [form, setForm] = useState({ name: '', subdomain: '', splash360Id: '', adminEmail: '' });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Lot 27 : nom et identifiant Splash360 modifiables après la création.
+  const [editing, setEditing] = useState<{ id: string; name: string; splash360Id: string } | null>(
+    null,
+  );
   if (me.role !== 'super_admin') return <p>{messages.admin.common.forbidden}</p>;
 
   const fail = (err: unknown) =>
@@ -89,6 +94,35 @@ export default function ConsolePage() {
   const update = async (id: string, body: Record<string, unknown>) => {
     try {
       await api(auth, `/tenants/${id}`, z.undefined(), { method: 'PATCH', body });
+      await tenants.reload();
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const saveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    const current = tenants.data?.tenants.find((x) => x.id === editing.id);
+    if (
+      current &&
+      editing.splash360Id.trim() !== current.splash360Id &&
+      !window.confirm(t.confirmSplash360Id(current.name))
+    )
+      return;
+    const parsed = updateTenantSchema.safeParse({
+      name: editing.name,
+      splash360Id: editing.splash360Id,
+    });
+    if (!parsed.success) return setError(messages.admin.common.error);
+    try {
+      await api(auth, `/tenants/${editing.id}`, z.undefined(), {
+        method: 'PATCH',
+        body: parsed.data,
+      });
+      setEditing(null);
+      setError(null);
+      setNotice(t.updated);
       await tenants.reload();
     } catch (err) {
       fail(err);
@@ -193,6 +227,44 @@ export default function ConsolePage() {
         </form>
       ) : null}
 
+      {editing ? (
+        <form className="card stack" onSubmit={(e) => void saveEdit(e)} aria-label={t.edit}>
+          <h2 style={{ margin: 0 }}>{t.edit}</h2>
+          <div className="grid">
+            <label>
+              {t.name}
+              <input
+                required
+                minLength={2}
+                maxLength={100}
+                value={editing.name}
+                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+              />
+            </label>
+            <label>
+              {t.splash360Id}
+              <input
+                required
+                maxLength={100}
+                value={editing.splash360Id}
+                onChange={(e) => setEditing({ ...editing, splash360Id: e.target.value })}
+              />
+            </label>
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {t.splash360IdHint}
+          </p>
+          <div className="row">
+            <button type="submit" className="primary">
+              {messages.admin.common.save}
+            </button>
+            <button type="button" className="ghost" onClick={() => setEditing(null)}>
+              {messages.admin.common.cancel}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
       <div className="filters" role="tablist" aria-label={c.title}>
         {(Object.keys(c.filters) as Filter[]).map((f) => (
           <button
@@ -280,6 +352,14 @@ export default function ConsolePage() {
                   <span className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
                     <button type="button" className="dark" onClick={() => viewAs(x)}>
                       {c.viewAs}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditing({ id: x.id, name: x.name, splash360Id: x.splash360Id })
+                      }
+                    >
+                      {t.editButton}
                     </button>
                     <button type="button" onClick={() => void testYoufid(x)}>
                       {t.youfidTest}

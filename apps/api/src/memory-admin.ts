@@ -250,12 +250,13 @@ export function createMemoryAdminStore(input: {
       });
       return Promise.resolve();
     },
-    dashboard(tenantId) {
+    dashboard(tenantId, _from, _to, restaurantId) {
       const paid = input
         .orders()
         .filter(
           (o) =>
             o.tenantId === tenantId &&
+            (!restaurantId || o.restaurantId === restaurantId) &&
             !['pending_payment', 'payment_failed', 'cancelled'].includes(o.status),
         );
       const revenue = paid.reduce((s, o) => s + o.totals.totalCents - o.refundedCents, 0);
@@ -308,7 +309,7 @@ export function createMemoryAdminStore(input: {
           id: t.id,
           name: t.name,
           subdomain: t.subdomain,
-          splash360Id: `S360-${t.subdomain}`,
+          splash360Id: t.splash360Id,
           status: t.status,
           applicationFeeBps: t.applicationFee.bps,
           applicationFeeFixedCents: t.applicationFee.fixedCents,
@@ -348,7 +349,14 @@ export function createMemoryAdminStore(input: {
     updateTenant(tenantId, i) {
       const t = input.tenants.find((x) => x.id === tenantId);
       if (!t) return Promise.resolve(false);
+      if (
+        i.splash360Id &&
+        input.tenants.some((x) => x.id !== t.id && x.splash360Id === i.splash360Id)
+      )
+        return Promise.resolve('conflict' as const);
       if (i.status) Object.assign(t, { status: i.status });
+      if (i.name) Object.assign(t, { name: i.name });
+      if (i.splash360Id) Object.assign(t, { splash360Id: i.splash360Id });
       return Promise.resolve(true);
     },
     deleteTenant(tenantId) {

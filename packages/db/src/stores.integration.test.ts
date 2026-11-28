@@ -154,6 +154,24 @@ describe.skipIf(!url)('RestaurantStore Postgres : fiches (lot 27)', () => {
     expect((await admin.listMenuOverrides(TENANT, resto.id))[0]?.position).toBeNull();
   });
 
+  it('modifie le nom et l’identifiant Splash360 d’une enseigne ; refuse un identifiant pris', async () => {
+    const admin = createPostgresAdminStore(sql);
+    await sql`insert into public.tenants (id, name, subdomain, splash360_id)
+              values (${TENANT}, 'Lot 27', 'essai-lot27', 'S360-LOT27') on conflict do nothing`;
+    const [other] = await sql<{ splash360_id: string }[]>`
+      select splash360_id from public.tenants where id = ${OTHER}`;
+    expect(await admin.updateTenant(TENANT, { splash360Id: other?.splash360_id ?? '' })).toBe(
+      'conflict',
+    );
+    expect(
+      await admin.updateTenant(TENANT, { name: 'Lot 27 renommé', splash360Id: 'S360-LOT27-B' }),
+    ).toBe(true);
+    const [row] = await sql<{ name: string; splash360_id: string }[]>`
+      select name, splash360_id from public.tenants where id = ${TENANT}`;
+    expect(row).toEqual({ name: 'Lot 27 renommé', splash360_id: 'S360-LOT27-B' });
+    await admin.updateTenant(TENANT, { name: 'Lot 27', splash360Id: 'S360-LOT27' });
+  });
+
   it('codes promo : modification atomique et suppression d’un code jamais utilisé', async () => {
     const promos = createPostgresPromoStore(sql);
     await sql`insert into public.tenants (id, name, subdomain, splash360_id)

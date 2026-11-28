@@ -3,6 +3,7 @@
 import { dashboardSchema } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { useState } from 'react';
+import { restaurantsSchema } from '@/components/RestaurantPicker';
 import { euros } from '@/lib/api';
 import { useApi } from '@/lib/use-api';
 import { LoadError } from '@/components/LoadError';
@@ -14,7 +15,13 @@ export default function DashboardPage() {
   const today = new Date();
   const [from, setFrom] = useState(iso(new Date(today.getTime() - 29 * 86_400_000)));
   const [to, setTo] = useState(iso(today));
-  const { data, error, reload } = useApi(`/dashboard?from=${from}&to=${to}`, dashboardSchema);
+  // Lot 27 : filtre par restaurant (toute l'enseigne par défaut).
+  const [restaurantId, setRestaurantId] = useState('');
+  const restaurants = useApi('/restaurants', restaurantsSchema);
+  const { data, error, reload } = useApi(
+    `/dashboard?from=${from}&to=${to}${restaurantId ? `&restaurantId=${restaurantId}` : ''}`,
+    dashboardSchema,
+  );
   const max = Math.max(1, ...(data?.byDay.map((d) => d.revenueCents) ?? []));
 
   return (
@@ -23,6 +30,19 @@ export default function DashboardPage() {
       <header className="row between">
         <h1>{messages.admin.nav.dashboard}</h1>
         <div className="row">
+          {restaurants.data && restaurants.data.restaurants.length > 1 ? (
+            <label className="inline">
+              {messages.admin.common.restaurant}{' '}
+              <select value={restaurantId} onChange={(e) => setRestaurantId(e.target.value)}>
+                <option value="">{t.allRestaurants}</option>
+                {restaurants.data.restaurants.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="inline">
             {t.from}{' '}
             <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />

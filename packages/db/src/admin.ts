@@ -302,11 +302,13 @@ export interface AdminStore {
   updateTenant(
     tenantId: string,
     input: {
+      name?: string | undefined;
+      splash360Id?: string | undefined;
       status?: 'active' | 'suspended' | undefined;
       applicationFeeBps?: number | undefined;
       applicationFeeFixedCents?: number | undefined;
     },
-  ): Promise<boolean>;
+  ): Promise<boolean | 'conflict'>;
   /**
    * Supprime une enseigne et tout ce qui lui appartient. Refusé si elle a des commandes :
    * elles sont conservées pour la comptabilité (on bloque alors l'enseigne).
@@ -802,11 +804,17 @@ export function createPostgresAdminStore(sql: Sql): AdminStore {
     async updateTenant(tenantId, input) {
       const r = await sql`
         update public.tenants set
+          name = coalesce(${input.name ?? null}, name),
+          splash360_id = coalesce(${input.splash360Id ?? null}, splash360_id),
           status = coalesce(${input.status ?? null}, status),
           application_fee_bps = coalesce(${input.applicationFeeBps ?? null}, application_fee_bps),
           application_fee_fixed_cents = coalesce(${input.applicationFeeFixedCents ?? null}, application_fee_fixed_cents)
-        where id = ${tenantId}`;
-      return r.count === 1;
+        where id = ${tenantId}`.catch((error: unknown) => {
+        // Identifiant Splash360 déjà porté par une autre enseigne (index unique).
+        if ((error as { code?: string }).code === '23505') return 'conflict' as const;
+        throw error;
+      });
+      return r === 'conflict' ? r : r.count === 1;
     },
 
     async deleteTenant(tenantId) {

@@ -291,8 +291,10 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     if (denied) return denied;
     const input = await body(c, updateTenantSchema);
     if (!input) return apiError(c, 'invalid_request', 'Modification invalide');
-    if (!(await deps.admin.updateTenant(c.req.param('id'), input)))
-      return apiError(c, 'not_found', 'Enseigne inconnue');
+    const updated = await deps.admin.updateTenant(c.req.param('id'), input);
+    if (updated === 'conflict')
+      return apiError(c, 'conflict', 'Identifiant Splash360 déjà utilisé par une autre enseigne');
+    if (!updated) return apiError(c, 'not_found', 'Enseigne inconnue');
     await deps.admin.audit({
       tenantId: c.req.param('id'),
       actor: ctx(c).staff,

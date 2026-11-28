@@ -450,6 +450,9 @@ export const createTenantSchema = z.object({
 });
 
 export const updateTenantSchema = z.object({
+  /** Nom et identifiant Splash360 modifiables après la création (lot 27). */
+  name: z.string().trim().min(2).max(100).optional(),
+  splash360Id: z.string().trim().min(1).max(100).optional(),
   status: z.enum(['active', 'suspended']).optional(),
   applicationFeeBps: z.number().int().min(0).max(3000).optional(),
   applicationFeeFixedCents: cents.optional(),
