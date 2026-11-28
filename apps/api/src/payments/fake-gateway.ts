@@ -12,6 +12,7 @@ export function createFakeGateway(secret = 'whsec_test') {
   const cancelled: string[] = [];
   const refunds: Parameters<PaymentGateway['refund']>[0][] = [];
   const accounts: string[] = [];
+  const dashboards: string[] = [];
   const gateway: PaymentGateway = {
     publishableKey: 'pk_test_fake',
     createPaymentIntent(input) {
@@ -46,10 +47,17 @@ export function createFakeGateway(secret = 'whsec_test') {
         `https://connect.stripe.test/setup/${accountId}?return=${encodeURIComponent(urls.returnUrl)}`,
       );
     },
+    createDashboardLink(accountId) {
+      dashboards.push(accountId);
+      return Promise.resolve({
+        url: `https://connect.stripe.test/express/${accountId}`,
+        kind: 'express' as const,
+      });
+    },
     parseWebhook(rawBody, signature) {
       if (signature !== secret) return Promise.reject(new InvalidWebhookSignature());
       return Promise.resolve(JSON.parse(rawBody) as PaymentEvent);
     },
   };
-  return { gateway, created, cancelled, refunds, accounts };
+  return { gateway, created, cancelled, refunds, accounts, dashboards };
 }

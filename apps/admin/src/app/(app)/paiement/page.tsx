@@ -71,6 +71,27 @@ export default function PaymentsPage() {
     }
   };
 
+  // Lot 27 : tableau de bord Stripe du restaurant (Express : lien à usage unique ; complet :
+  // dashboard.stripe.com avec ses propres identifiants). Onglet ouvert tout de suite (anti-popup).
+  const openDashboard = async (id: string) => {
+    const tab = window.open('', '_blank');
+    try {
+      const { url } = await api(
+        auth,
+        `/restaurants/${id}/stripe/dashboard`,
+        z.object({ url: z.url(), kind: z.enum(['express', 'full']) }),
+        { method: 'POST' },
+      );
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else window.location.assign(url);
+    } catch (e) {
+      tab?.close();
+      setError(e instanceof Error ? e.message : messages.admin.common.error);
+    }
+  };
+
   const setLive = async (id: string, live: boolean) => {
     if (live && !window.confirm(t.pos.confirmConnect)) return;
     try {
@@ -127,12 +148,21 @@ export default function PaymentsPage() {
               <td>
                 {r.stripeChargesEnabled ? t.enabled : r.stripeAccountId ? t.pending : t.missing}
               </td>
-              <td>
+              <td className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
                 {r.stripeChargesEnabled ? null : (
                   <button type="button" className="primary" onClick={() => void onboard(r.id)}>
                     {t.onboard}
                   </button>
                 )}
+                {r.stripeAccountId ? (
+                  <button
+                    type="button"
+                    title={t.dashboardHint}
+                    onClick={() => void openDashboard(r.id)}
+                  >
+                    {t.dashboard}
+                  </button>
+                ) : null}
               </td>
             </tr>
           ))}

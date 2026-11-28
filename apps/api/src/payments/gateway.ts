@@ -69,6 +69,33 @@ export interface PaymentGateway {
     accountId: string,
     urls: { refreshUrl: string; returnUrl: string },
   ): Promise<string>;
+  /**
+   * Tableau de bord Stripe du restaurant (lot 27) : lien de connexion à usage unique pour un compte
+   * Express (`express`), adresse du tableau de bord Stripe complet où le restaurant se connecte
+   * avec ses propres identifiants (`full`), null si le compte n'a pas de tableau de bord.
+   */
+  createDashboardLink(
+    accountId: string,
+  ): Promise<{ readonly url: string; readonly kind: 'express' | 'full' } | null>;
+}
+
+/** Tableau de bord Stripe complet : le restaurant s'y connecte avec ses propres identifiants. */
+export const STRIPE_FULL_DASHBOARD_URL = 'https://dashboard.stripe.com/';
+
+/**
+ * Type de tableau de bord d'un compte connecté : `controller.stripe_dashboard.type` (comptes créés
+ * avec des propriétés de contrôle, comme ici), sinon l'ancien type de compte.
+ */
+export function dashboardKind(account: {
+  readonly type?: string | null | undefined;
+  readonly controller?:
+    { readonly stripe_dashboard?: { readonly type?: string } | undefined } | undefined;
+}): 'express' | 'full' | 'none' {
+  const declared = account.controller?.stripe_dashboard?.type;
+  if (declared === 'express' || declared === 'full' || declared === 'none') return declared;
+  if (account.type === 'express') return 'express';
+  if (account.type === 'standard') return 'full';
+  return 'none';
 }
 
 export function toPaymentEvent(event: Stripe.Event): PaymentEvent {
@@ -197,6 +224,17 @@ export function createStripeGateway(options: {
         return_url: urls.returnUrl,
       });
       return link.url;
+    },
+
+    async createDashboardLink(accountId) {
+      // Les liens de connexion (Login Links) n'existent que pour le tableau de bord Express ; un
+      // compte au tableau de bord complet se connecte directement à dashboard.stripe.com.
+      const account = await stripe.accounts.retrieve(accountId);
+      const kind = dashboardKind(account);
+      if (kind === 'none') return null;
+      if (kind === 'full') return { url: STRIPE_FULL_DASHBOARD_URL, kind };
+      const link = await stripe.accounts.createLoginLink(accountId);
+      return { url: link.url, kind };
     },
 
     async parseWebhook(rawBody, signature) {

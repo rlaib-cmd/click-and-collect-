@@ -660,6 +660,22 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     return c.json({ url });
   });
 
+  // Tableau de bord Stripe du restaurant (lot 27) : remboursements, virements, litiges.
+  app.post('/restaurants/:id/stripe/dashboard', async (c) => {
+    const denied = allow(c, 'payments');
+    if (denied) return denied;
+    if (!deps.gateway) return apiError(c, 'payments_unavailable', 'Stripe non configuré');
+    const restaurant = await restaurantFor(c, c.req.param('id'));
+    if (!restaurant) return apiError(c, 'not_found', 'Restaurant inconnu');
+    if (!restaurant.stripeAccountId)
+      return apiError(c, 'conflict', 'Pas encore de compte Stripe : terminez l’inscription');
+    const link = await deps.gateway.createDashboardLink(restaurant.stripeAccountId);
+    if (!link) return apiError(c, 'conflict', 'Ce compte Stripe n’a pas de tableau de bord');
+    await audit(c, 'stripe.dashboard', restaurant.id, { kind: link.kind });
+    c.header('Cache-Control', 'no-store');
+    return c.json(link);
+  });
+
   // ——— Commandes ———
   // Tableau (par heure prévue, 200 au plus) ou historique (lot 27) : `sort=recent`, recherche
   // `q`, période `from`/`to` (jours à l'heure de Paris), pages de 50 (`page`).

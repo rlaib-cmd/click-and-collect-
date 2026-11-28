@@ -483,6 +483,9 @@ export const adminFr = {
     pending: 'Inscription à terminer',
     missing: 'Pas encore de compte',
     onboard: 'Terminer l’inscription Stripe',
+    dashboard: 'Tableau de bord Stripe',
+    dashboardHint:
+      'Paiements, remboursements, virements et litiges du restaurant chez Stripe. Connexion avec les identifiants Stripe du restaurant.',
     help: 'Le restaurant ne peut pas ouvrir la commande en ligne tant que Stripe n’a pas autorisé les paiements.',
     /** Caisse et carte Splash360 (lot 14, ADR 0018). */
     pos: {
