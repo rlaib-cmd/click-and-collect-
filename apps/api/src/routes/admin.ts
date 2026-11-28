@@ -1059,13 +1059,14 @@ export function adminRoutes(deps: AdminRoutesDeps) {
         live: restaurant.splash360Live,
       });
       const overrides = await deps.admin.listMenuOverrides(tenantId(c), restaurant.id);
-      // Aperçu complet (rien de masqué) ; les réglages sont renvoyés à part.
-      // Prix à emporter (le prix de livraison s'applique à la commande en livraison).
+      // Aperçu complet (rien de masqué) dans l'ordre réglé (lot 27) ; les réglages sont renvoyés à
+      // part. Prix à emporter (le prix de livraison s'applique à la commande en livraison).
       const full = toMenuDto(
         menuForMode(cached.menu, 'pickup'),
         restaurant.id,
         cached.fetchedAt,
         cached.stale,
+        overrides.map((o) => ({ ...o, hidden: false })),
       );
       const body: AdminMenu = {
         ...full,
@@ -1094,12 +1095,26 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     return c.body(null, 204);
   });
 
+  // Pause d'un produit (`menu.pause`) ; ordre et mise en avant sur l'accueil (`menu.manage`, lot 27).
+  // `position` ou `featured` absents : valeurs enregistrées conservées.
   app.put('/restaurants/:id/menu/overrides', async (c) => {
     const denied = allow(c, 'menu.pause');
     if (denied) return denied;
     const input = await body(c, z.object({ overrides: z.array(menuOverrideSchema).max(500) }));
     const restaurant = await restaurantFor(c, c.req.param('id'));
     if (!input || !restaurant) return apiError(c, 'invalid_request', 'Réglages de carte invalides');
+    if (!can(ctx(c).staff.role, 'menu.manage')) {
+      const stored = await deps.admin.listMenuOverrides(tenantId(c), restaurant.id);
+      const changesLayout = input.overrides.some((o) => {
+        const known = stored.find((x) => x.kind === o.kind && x.itemId === o.itemId);
+        return (
+          (o.position !== undefined && o.position !== (known?.position ?? null)) ||
+          (o.featured !== undefined && o.featured !== (known?.featured ?? false))
+        );
+      });
+      if (changesLayout)
+        return apiError(c, 'forbidden', 'Ordre et mise en avant : droits insuffisants');
+    }
     for (const o of input.overrides)
       await deps.admin.setMenuOverride(tenantId(c), restaurant.id, o);
     await audit(c, 'menu.overrides', restaurant.id, { count: input.overrides.length });

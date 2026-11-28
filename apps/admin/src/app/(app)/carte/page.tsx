@@ -7,15 +7,21 @@ import { useCallback, useState } from 'react';
 import { z } from 'zod';
 import { RestaurantPicker } from '@/components/RestaurantPicker';
 import { api, euros } from '@/lib/api';
+import { moveItem, orderOverrides } from '@/lib/menu-order';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/use-api';
 import { LoadError } from '@/components/LoadError';
 
 const t = messages.admin.menu;
 
-/** Carte en lecture seule : aperçu, actualisation, masquage. */
+/**
+ * Carte en lecture seule : aperçu, actualisation, masquage (`menu.pause`) ; ordre des catégories et
+ * des produits, mise en avant sur l'accueil (`menu.manage`, lot 27).
+ */
 export default function MenuPage() {
   const { auth, me } = useSession();
+  const manage = can(me.role, 'menu.manage');
+  const [error, setError] = useState<string | null>(null);
   const [restaurant, setRestaurant] = useState<AdminRestaurant | null>(null);
   const pick = useCallback((r: AdminRestaurant) => setRestaurant(r), []);
   const menu = useApi(restaurant ? `/restaurants/${restaurant.id}/menu` : null, adminMenuSchema);
@@ -27,34 +33,46 @@ export default function MenuPage() {
     m?.overrides.some((o) => o.kind === 'product' && o.itemId === id && o.featured === true) ??
     false;
 
-  const toggleFeatured = async (id: string) => {
+  const send = async (overrides: unknown[]) => {
     if (!restaurant) return;
-    const current = m?.overrides.find((o) => o.kind === 'product' && o.itemId === id);
-    await api(auth, `/restaurants/${restaurant.id}/menu/overrides`, z.undefined(), {
-      method: 'PUT',
-      body: {
-        overrides: [
-          {
-            kind: 'product',
-            itemId: id,
-            hidden: current?.hidden ?? false,
-            position: current?.position ?? null,
-            featured: !isFeatured(id),
-          },
-        ],
-      },
-    });
+    try {
+      await api(auth, `/restaurants/${restaurant.id}/menu/overrides`, z.undefined(), {
+        method: 'PUT',
+        body: { overrides },
+      });
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : messages.admin.common.error);
+    }
     await menu.reload();
   };
 
-  const toggle = async (kind: 'category' | 'product', id: string) => {
-    if (!restaurant) return;
-    await api(auth, `/restaurants/${restaurant.id}/menu/overrides`, z.undefined(), {
-      method: 'PUT',
-      body: { overrides: [{ kind, itemId: id, hidden: !isHidden(kind, id), position: null }] },
-    });
-    await menu.reload();
+  // Rang et masquage absents : gardés par le serveur (lot 27, un masquage n'efface plus l'ordre).
+  const toggleFeatured = (id: string) =>
+    send([
+      {
+        kind: 'product',
+        itemId: id,
+        hidden: isHidden('product', id),
+        featured: !isFeatured(id),
+      },
+    ]);
+
+  const toggle = (kind: 'category' | 'product', id: string) =>
+    send([{ kind, itemId: id, hidden: !isHidden(kind, id) }]);
+
+  /** Monte ou descend un élément dans son groupe ; tout le groupe reçoit un rang. */
+  const move = (
+    kind: 'category' | 'product',
+    ids: readonly string[],
+    id: string,
+    delta: -1 | 1,
+  ) => {
+    const next = moveItem(ids, id, delta);
+    if (next) void send(orderOverrides(kind, next, m?.overrides ?? []));
   };
+
+  const categoryIds = m?.categories.map((c) => c.id) ?? [];
 
   const refresh = async () => {
     if (!restaurant) return;
@@ -79,7 +97,12 @@ export default function MenuPage() {
         </div>
       </header>
       <p className="muted">{t.readOnly}</p>
-      <p className="muted">{t.featuredHint}</p>
+      {manage ? <p className="muted">{t.featuredHint}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {m?.stale ? <p className="banner warning">{t.stale}</p> : null}
       {m && m.warnings.length > 0 ? (
         <p className="banner warning">
@@ -94,13 +117,27 @@ export default function MenuPage() {
         >
           <header className="row between">
             <h2 style={{ margin: 0 }}>{cat.name}</h2>
-            <button type="button" className="link" onClick={() => void toggle('category', cat.id)}>
-              {isHidden('category', cat.id) ? t.show : t.hide}
-            </button>
+            <span className="row" style={{ gap: 8 }}>
+              {manage ? (
+                <MoveButtons
+                  name={cat.name}
+                  first={categoryIds[0] === cat.id}
+                  last={categoryIds.at(-1) === cat.id}
+                  onMove={(d) => move('category', categoryIds, cat.id, d)}
+                />
+              ) : null}
+              <button
+                type="button"
+                className="link"
+                onClick={() => void toggle('category', cat.id)}
+              >
+                {isHidden('category', cat.id) ? t.show : t.hide}
+              </button>
+            </span>
           </header>
           <table>
             <tbody>
-              {cat.products.map((p) => (
+              {cat.products.map((p, index) => (
                 <tr
                   key={p.id}
                   data-testid={`product-${p.id}`}
@@ -129,17 +166,34 @@ export default function MenuPage() {
                   </td>
                   <td className="num">{euros(p.priceCents)}</td>
                   <td className="num" style={{ whiteSpace: 'nowrap' }}>
-                    <button
-                      type="button"
-                      aria-pressed={isFeatured(p.id)}
-                      aria-label={
-                        isFeatured(p.id) ? t.unfeatureLabel(p.name) : t.featureLabel(p.name)
-                      }
-                      onClick={() => void toggleFeatured(p.id)}
-                      style={{ marginRight: 8 }}
-                    >
-                      {isFeatured(p.id) ? t.unfeature : t.feature}
-                    </button>
+                    {manage ? (
+                      <MoveButtons
+                        name={p.name}
+                        first={index === 0}
+                        last={index === cat.products.length - 1}
+                        onMove={(d) =>
+                          move(
+                            'product',
+                            cat.products.map((x) => x.id),
+                            p.id,
+                            d,
+                          )
+                        }
+                      />
+                    ) : null}
+                    {manage ? (
+                      <button
+                        type="button"
+                        aria-pressed={isFeatured(p.id)}
+                        aria-label={
+                          isFeatured(p.id) ? t.unfeatureLabel(p.name) : t.featureLabel(p.name)
+                        }
+                        onClick={() => void toggleFeatured(p.id)}
+                        style={{ marginRight: 8 }}
+                      >
+                        {isFeatured(p.id) ? t.unfeature : t.feature}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       aria-label={`${isHidden('product', p.id) ? t.resume : t.pause} : ${p.name}`}
@@ -155,5 +209,41 @@ export default function MenuPage() {
         </section>
       ))}
     </div>
+  );
+}
+
+/** Boutons « monter » et « descendre » d'une catégorie ou d'un produit (lot 27). */
+function MoveButtons({
+  name,
+  first,
+  last,
+  onMove,
+}: {
+  name: string;
+  first: boolean;
+  last: boolean;
+  onMove: (delta: -1 | 1) => void;
+}) {
+  return (
+    <span className="row" style={{ gap: 4, display: 'inline-flex', marginRight: 8 }}>
+      <button
+        type="button"
+        disabled={first}
+        aria-label={t.moveUp(name)}
+        title={t.moveUp(name)}
+        onClick={() => onMove(-1)}
+      >
+        ↑
+      </button>
+      <button
+        type="button"
+        disabled={last}
+        aria-label={t.moveDown(name)}
+        title={t.moveDown(name)}
+        onClick={() => onMove(1)}
+      >
+        ↓
+      </button>
+    </span>
   );
 }

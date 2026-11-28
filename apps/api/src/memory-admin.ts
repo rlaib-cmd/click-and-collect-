@@ -245,7 +245,7 @@ export function createMemoryAdminStore(input: {
         kind: o.kind,
         itemId: o.itemId,
         hidden: o.hidden,
-        position: o.position,
+        position: o.position === undefined ? (previous?.position ?? null) : o.position,
         featured: o.featured ?? previous?.featured ?? false,
       });
       return Promise.resolve();

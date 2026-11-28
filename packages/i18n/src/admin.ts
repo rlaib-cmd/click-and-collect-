@@ -472,6 +472,8 @@ export const adminFr = {
     warnings: (n: number) => `${n} produit(s) sans photo ou sans prix.`,
     readOnly:
       'La carte se modifie dans Splash360. Ici, seuls l’affichage et l’ordre sont réglables.',
+    moveUp: (name: string) => `Monter : ${name}`,
+    moveDown: (name: string) => `Descendre : ${name}`,
     stale: 'Carte servie depuis le cache : Splash360 ne répond pas.',
   },
   payments: {

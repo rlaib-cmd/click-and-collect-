@@ -273,7 +273,7 @@ export interface AdminStore {
       featured: boolean;
     }[]
   >;
-  /** `featured` absent : la mise en avant enregistrée est conservée. */
+  /** `position` ou `featured` absents : le rang et la mise en avant enregistrés sont conservés. */
   setMenuOverride(
     tenantId: string,
     restaurantId: string,
@@ -281,7 +281,7 @@ export interface AdminStore {
       kind: 'category' | 'product';
       itemId: string;
       hidden: boolean;
-      position: number | null;
+      position?: number | null | undefined;
       featured?: boolean | undefined;
     },
   ): Promise<void>;
@@ -653,9 +653,11 @@ export function createPostgresAdminStore(sql: Sql): AdminStore {
 
     async setMenuOverride(tenantId, restaurantId, o) {
       const featured = o.featured ?? null;
+      const keepPosition = o.position === undefined;
       await sql`insert into public.menu_overrides (tenant_id, restaurant_id, item_kind, item_id, hidden, position, featured)
-                values (${tenantId}, ${restaurantId}, ${o.kind}, ${o.itemId}, ${o.hidden}, ${o.position}, coalesce(${featured}::boolean, false))
-                on conflict (restaurant_id, item_kind, item_id) do update set hidden = excluded.hidden, position = excluded.position,
+                values (${tenantId}, ${restaurantId}, ${o.kind}, ${o.itemId}, ${o.hidden}, ${o.position ?? null}, coalesce(${featured}::boolean, false))
+                on conflict (restaurant_id, item_kind, item_id) do update set hidden = excluded.hidden,
+                  position = ${keepPosition ? sql`public.menu_overrides.position` : sql`excluded.position`},
                   featured = coalesce(${featured}::boolean, public.menu_overrides.featured)`;
     },
 

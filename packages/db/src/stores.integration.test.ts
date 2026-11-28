@@ -132,6 +132,27 @@ describe.skipIf(!url)('RestaurantStore Postgres : fiches (lot 27)', () => {
     expect(await store.findById(TENANT, created.id)).not.toBeNull();
   });
 
+  it('masquer un produit sans rang garde son rang et sa mise en avant', async () => {
+    const admin = createPostgresAdminStore(sql);
+    await sql`insert into public.tenants (id, name, subdomain, splash360_id)
+              values (${TENANT}, 'Lot 27', 'essai-lot27', 'S360-LOT27') on conflict do nothing`;
+    const resto = await store.create(TENANT, { ...input, splash360Id: 'S360-R-LOT27-4' });
+    if (resto === 'conflict') throw new Error('conflit inattendu');
+    const item = { kind: 'product' as const, itemId: 'p-lot27' };
+    await admin.setMenuOverride(TENANT, resto.id, {
+      ...item,
+      hidden: false,
+      position: 4,
+      featured: true,
+    });
+    await admin.setMenuOverride(TENANT, resto.id, { ...item, hidden: true });
+    expect(await admin.listMenuOverrides(TENANT, resto.id)).toEqual([
+      { ...item, hidden: true, position: 4, featured: true },
+    ]);
+    await admin.setMenuOverride(TENANT, resto.id, { ...item, hidden: true, position: null });
+    expect((await admin.listMenuOverrides(TENANT, resto.id))[0]?.position).toBeNull();
+  });
+
   it('historique des commandes : recherche, période, pages, sans autre enseigne', async () => {
     const admin = createPostgresAdminStore(sql);
     await sql`insert into public.tenants (id, name, subdomain, splash360_id)
