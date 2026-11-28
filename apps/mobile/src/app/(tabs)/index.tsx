@@ -1,3 +1,4 @@
+import { formatPrice } from '@/lib/format';
 import type { ProductDto } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { Image } from 'expo-image';
@@ -214,6 +215,13 @@ function Hero({ product }: { product: ProductDto | null }) {
         >
           {title}
         </Text>
+        {product ? (
+          <View style={[styles.heroPrice, { backgroundColor: palette.text }]}>
+            <Text style={[styles.heroPriceText, displayText(style), { color: palette.primary }]}>
+              {formatPrice(product.priceCents)}
+            </Text>
+          </View>
+        ) : null}
         {!product && config.theme.tagline ? (
           <Text style={[styles.tagline, { color: palette.onPrimary }]}>{config.theme.tagline}</Text>
         ) : null}
@@ -249,9 +257,16 @@ const styles = StyleSheet.create({
     paddingBottom: space.xl,
     gap: space.md,
   },
-  heroTitle: { fontSize: 64, lineHeight: 70 },
+  heroTitle: { fontSize: 64, lineHeight: 70, textAlign: 'center' },
+  heroPrice: {
+    alignSelf: 'center',
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.xs,
+  },
+  heroPriceText: { fontSize: 28, lineHeight: 34 },
   heroTitleLong: { fontSize: 50, lineHeight: 56 },
-  tagline: { fontSize: 17, fontWeight: '600' },
+  tagline: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
   heroPhotoBox: {
     height: 240,
     borderRadius: radius.lg,
