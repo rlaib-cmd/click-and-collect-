@@ -45,16 +45,59 @@ export const loyaltyProgramSchema = z.discriminatedUnion('enabled', [
   }),
 ]);
 
-export const loyaltyJoinRequestSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  email: z.email().max(200),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+?[0-9 .-]{10,20}$/, 'Numéro de téléphone invalide')
-    .nullable(),
-  acceptedTerms: z.literal(true),
-});
+/**
+ * Consentements de l'inscription (RGPD, ADR 0032). Obligatoires : conditions générales, règlement
+ * du club, âge (15 ans ou plus) ; facultatifs : offres par SMS et par e-mail (jamais cochés par
+ * défaut). Une ancienne version de l'application n'envoie que `acceptedTerms: true` : toujours
+ * acceptée, journalisée comme telle (offres refusées).
+ */
+export const signupConsentFields = {
+  acceptedLoyaltyRules: z.boolean().optional(),
+  ageConfirmed: z.boolean().optional(),
+  marketingSms: z.boolean().optional(),
+  marketingEmail: z.boolean().optional(),
+};
+
+type SignupConsentInput = {
+  acceptedTerms?: boolean | undefined;
+  acceptedLoyaltyRules?: boolean | undefined;
+  ageConfirmed?: boolean | undefined;
+  marketingSms?: boolean | undefined;
+  marketingEmail?: boolean | undefined;
+};
+
+/** Le formulaire actuel envoie au moins une des nouvelles cases ; il doit alors être complet. */
+function checkSignupConsents(v: SignupConsentInput, ctx: z.RefinementCtx) {
+  if (v.acceptedTerms !== true) return;
+  const current =
+    v.acceptedLoyaltyRules !== undefined ||
+    v.ageConfirmed !== undefined ||
+    v.marketingSms !== undefined ||
+    v.marketingEmail !== undefined;
+  if (!current) return;
+  if (v.acceptedLoyaltyRules !== true)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['acceptedLoyaltyRules'],
+      message: 'Règlement du club à accepter',
+    });
+  if (v.ageConfirmed !== true)
+    ctx.addIssue({ code: 'custom', path: ['ageConfirmed'], message: 'Âge minimal : 15 ans' });
+}
+
+export const loyaltyJoinRequestSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100),
+    email: z.email().max(200),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 .-]{10,20}$/, 'Numéro de téléphone invalide')
+      .nullable(),
+    acceptedTerms: z.literal(true),
+    ...signupConsentFields,
+  })
+  .superRefine(checkSignupConsents);
 
 export const loyaltyLoginRequestSchema = z.object({ email: z.email().max(200) });
 
@@ -79,16 +122,19 @@ export const otpStartResponseSchema = z.object({
 });
 
 /** POST /loyalty/otp/verify : code reçu ; prénom et CGU lors d'une création de compte. */
-export const otpVerifyRequestSchema = z.object({
-  channel: otpChannelSchema,
-  identifier: z.string().trim().min(3).max(200),
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, 'Code à 6 chiffres'),
-  name: z.string().trim().min(2).max(100).optional(),
-  acceptedTerms: z.literal(true).optional(),
-});
+export const otpVerifyRequestSchema = z
+  .object({
+    channel: otpChannelSchema,
+    identifier: z.string().trim().min(3).max(200),
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Code à 6 chiffres'),
+    name: z.string().trim().min(2).max(100).optional(),
+    acceptedTerms: z.literal(true).optional(),
+    ...signupConsentFields,
+  })
+  .superRefine(checkSignupConsents);
 
 export const loyaltyMovementSchema = z.object({
   kind: z.enum(['welcome', 'earn', 'redeem', 'adjust']),
@@ -194,11 +240,44 @@ export const memberProfileUpdateSchema = z.object({
 });
 export type MemberProfileUpdateDto = z.input<typeof memberProfileUpdateSchema>;
 
+export const consentKindSchema = z.enum([
+  'terms',
+  'loyalty_rules',
+  'age',
+  'privacy_notice',
+  'marketing_sms',
+  'marketing_email',
+]);
+
+/**
+ * GET et PATCH /loyalty/me/consents (ADR 0032) : préférences de communication du membre et date
+ * d'acceptation des documents (lecture seule). null : aucune trace (compte créé avant le lot RGPD).
+ */
+export const memberConsentsSchema = z.object({
+  termsAcceptedAt: z.iso.datetime().nullable(),
+  termsVersion: z.string().nullable(),
+  loyaltyRulesAcceptedAt: z.iso.datetime().nullable(),
+  loyaltyRulesVersion: z.string().nullable(),
+  marketingSms: z.boolean(),
+  marketingEmail: z.boolean(),
+});
+
+/** PATCH /loyalty/me/consents : retrait ou accord, canal par canal ; absent = inchangé. */
+export const memberConsentsUpdateSchema = z
+  .object({ marketingSms: z.boolean().optional(), marketingEmail: z.boolean().optional() })
+  .strict()
+  .refine((v) => v.marketingSms !== undefined || v.marketingEmail !== undefined, {
+    message: 'Aucune préférence à modifier',
+  });
+
+export type MemberConsentsDto = z.infer<typeof memberConsentsSchema>;
+export type MemberConsentsUpdate = z.infer<typeof memberConsentsUpdateSchema>;
+export type ConsentKindDto = z.infer<typeof consentKindSchema>;
 export type LoyaltyProgramDto = z.infer<typeof loyaltyProgramSchema>;
 export type LoyaltyRewardDto = z.infer<typeof loyaltyRewardSchema>;
 export type LoyaltyMemberDto = z.infer<typeof loyaltyMemberSchema>;
 export type LoyaltySession = z.infer<typeof loyaltySessionSchema>;
-export type LoyaltyJoinRequest = z.infer<typeof loyaltyJoinRequestSchema>;
+export type LoyaltyJoinRequest = z.input<typeof loyaltyJoinRequestSchema>;
 export type OtpChannel = z.infer<typeof otpChannelSchema>;
 export type OtpStartRequest = z.infer<typeof otpStartRequestSchema>;
 export type OtpStartResponse = z.infer<typeof otpStartResponseSchema>;

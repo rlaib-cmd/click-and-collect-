@@ -346,6 +346,18 @@ export const clubMemberSchema = z.object({
   points: z.number().int(),
   cardCode: z.string(),
   createdAt: z.string(),
+  /**
+   * Consentements actuels (ADR 0032), pour les rôles qui voient le fichier clients ; null sinon.
+   * `termsAcceptedAt` null : compte créé avant le journal des consentements.
+   */
+  consents: z
+    .object({
+      marketingSms: z.boolean(),
+      marketingEmail: z.boolean(),
+      termsAcceptedAt: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
 });
 
 /** Correction manuelle des points, avec son motif (visible dans l'historique du client). */

@@ -24,6 +24,9 @@ const pointsSchema = z.object({ points: z.number().int() });
 const formatFrenchPhone = (e164: string) =>
   /^\+33\d{9}$/.test(e164) ? `0${e164.slice(3).replace(/(\d)(?=(\d{2})+$)/g, '$1 ')}` : e164;
 
+const yesNo = (v: boolean | undefined) =>
+  v === undefined ? '—' : v ? messages.admin.common.yes : messages.admin.common.no;
+
 /** Club fidélité de l'enseigne (lot 9) : recherche, correction des points, suppression RGPD. */
 export default function ClubPage() {
   const { auth } = useSession();
@@ -39,6 +42,8 @@ export default function ClubPage() {
   // Lot 21 : fidélité YouFID (données en direct) ou fidélité de test.
   const settings = useLoyaltySettings();
   const youfid = settings.data?.source === 'youfid';
+  // Consentements RGPD (ADR 0032) : envoyés par l'API aux seuls rôles qui voient le fichier clients.
+  const consents = data?.members.some((m) => m.consents !== null) ?? false;
   const [editing, setEditing] = useState<ClubMemberDto | null>(null);
   const [form, setForm] = useState({ delta: '', reason: '' });
   const [error, setError] = useState<string | null>(null);
@@ -149,6 +154,13 @@ export default function ClubPage() {
             <th>{t.card}</th>
             <th className="num">{t.points}</th>
             <th>{t.since}</th>
+            {consents ? (
+              <>
+                <th>{t.offersSms}</th>
+                <th>{t.offersEmail}</th>
+                <th>{t.termsAccepted}</th>
+              </>
+            ) : null}
             <th />
           </tr>
         </thead>
@@ -161,6 +173,17 @@ export default function ClubPage() {
               <td>{m.cardCode}</td>
               <td className="num">{m.points}</td>
               <td>{new Date(m.createdAt).toLocaleDateString('fr-FR')}</td>
+              {consents ? (
+                <>
+                  <td>{yesNo(m.consents?.marketingSms)}</td>
+                  <td>{yesNo(m.consents?.marketingEmail)}</td>
+                  <td>
+                    {m.consents?.termsAcceptedAt
+                      ? new Date(m.consents.termsAcceptedAt).toLocaleDateString('fr-FR')
+                      : '—'}
+                  </td>
+                </>
+              ) : null}
               <td className="row">
                 <button type="button" className="link" onClick={() => setEditing(m)}>
                   {t.adjust}

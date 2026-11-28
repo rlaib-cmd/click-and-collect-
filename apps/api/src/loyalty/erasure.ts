@@ -2,6 +2,7 @@ import type { LoyaltyProgram, LoyaltyProvider, LoyaltyTenant } from '@splash360/
 import type {
   AmbassadorStore,
   AuditActor,
+  MemberConsentStore,
   MemberSessionStore,
   ProximityStore,
   StripeCustomerStore,
@@ -20,6 +21,8 @@ export interface MemberErasureDeps {
   readonly ambassador?: Pick<AmbassadorStore, 'forgetMember'> | undefined;
   readonly cardGateway?: Pick<CardGateway, 'listCards' | 'detach'> | undefined;
   readonly stripeCustomers?: Pick<StripeCustomerStore, 'find' | 'forget'> | undefined;
+  /** Consentements (ADR 0032) : anonymisés, la preuve reste sans personne derrière. */
+  readonly memberConsents?: Pick<MemberConsentStore, 'forgetMember'> | undefined;
   readonly audit: (entry: {
     readonly tenantId: string;
     readonly actor: AuditActor;
@@ -65,7 +68,8 @@ async function detachCards(deps: MemberErasureDeps, tenantId: string, memberId: 
  * Efface le membre. Les cartes enregistrées (appel Stripe, seul à pouvoir échouer pour une cause
  * extérieure) sont détachées d'abord : en cas d'échec, rien n'est effacé et la demande peut être
  * refaite. Puis : Ambassadeur (profil, participations en attente ; décidées anonymisées), « à
- * proximité » (appareils, événements), compte chez le fournisseur, et enfin toutes les sessions du
+ * proximité » (appareils, événements), consentements (anonymisés, ADR 0032), compte chez le
+ * fournisseur, et enfin toutes les sessions du
  * membre révoquées. Chaque étape est idempotente ; l'action est journalisée avec son auteur.
  */
 export async function eraseLoyaltyMember(
@@ -81,6 +85,7 @@ export async function eraseLoyaltyMember(
     anonymisedEntries: 0,
   };
   await deps.proximity?.forgetMember(tenant.id, memberId);
+  const consentsAnonymised = (await deps.memberConsents?.forgetMember(tenant.id, memberId)) ?? 0;
   const erased = await deps.loyalty.deleteMember(tenant, memberId);
   if (!erased) return { erased: false, partnerErasureRequested: false };
   await deps.memberSessions?.bump(tenant.id, memberId);
@@ -94,6 +99,7 @@ export async function eraseLoyaltyMember(
       cardsDetached,
       ambassadorEntriesDeleted: ambassador.deletedEntries,
       ambassadorEntriesAnonymised: ambassador.anonymisedEntries,
+      consentsAnonymised,
     },
   });
   const partnerErasureRequested = program.source === 'youfid';
