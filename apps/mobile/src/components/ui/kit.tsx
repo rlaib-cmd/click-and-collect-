@@ -27,7 +27,7 @@ export function Card({
   );
 }
 
-/** Grand titre centré d'un écran à onglet (« Mon QR », « Ma commande », « Mon compte »). */
+/** Grand titre centré d'un écran à onglet (« Ma carte », « Ma commande », « Mon compte »). */
 export function ScreenTitle({ children }: { children: string }) {
   const { palette, style } = useTenant();
   return (

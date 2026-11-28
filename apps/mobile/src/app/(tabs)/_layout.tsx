@@ -52,8 +52,8 @@ function activeTab(current: string | undefined, segments: readonly string[]): st
 }
 
 /**
- * Barre à quatre onglets (proposition de design) : Accueil, Mon QR, Commandes, Mon compte.
- * Sans club fidélité, « Mon QR » disparaît. L'onglet actif porte une pastille aux couleurs de
+ * Barre à quatre onglets (proposition de design) : Accueil, Ma carte, Commandes, Mon compte.
+ * Sans club fidélité, « Ma carte » disparaît. L'onglet actif porte une pastille aux couleurs de
  * l'enseigne.
  */
 function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {

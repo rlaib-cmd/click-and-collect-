@@ -362,7 +362,7 @@ export const fr = {
     lastOrder: 'Ma dernière commande',
     reorder: 'Recommander',
   },
-  /** Onglet « Mon QR » : carte de membre en ticket, solde et prochain cadeau. */
+  /** Onglet « Ma carte » : carte de membre en ticket, solde et prochain cadeau. */
   qr: {
     title: 'Ma carte',
     hint: 'À présenter en caisse avant de payer',
