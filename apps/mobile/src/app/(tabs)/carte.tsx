@@ -1,6 +1,7 @@
 import { nextReward } from '@splash360/core';
 import { messages } from '@splash360/i18n';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +19,7 @@ import {
   strongText,
 } from '@/components/ui';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
+import { QR_MAX, fitQrSize } from '@/lib/fit';
 import { usablePoints } from '@/loyalty/points';
 import { useTenant } from '@/tenant/TenantProvider';
 
@@ -29,6 +31,13 @@ export default function CardScreen() {
   const { palette, style } = useTenant();
   const { program, member, memberLoading, welcome, finishWelcome } = useLoyalty();
   const insets = useSafeAreaInsets();
+  // Tout l'écran du membre tient sans défilement : le QR code prend la hauteur restante.
+  const [viewHeight, setViewHeight] = useState(0);
+  const [qrSize, setQrSize] = useState(QR_MAX);
+  const refit = (contentHeight: number) => {
+    const next = fitQrSize(viewHeight, contentHeight - qrSize);
+    if (viewHeight > 0 && Math.abs(next - qrSize) >= 2) setQrSize(next);
+  };
   if (!program || memberLoading) return <Loading />;
   if (!program.enabled) {
     return (
@@ -41,31 +50,38 @@ export default function CardScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: member ? pageBackground(palette) : palette.background }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + space.xs }]}
+      contentContainerStyle={[
+        styles.content,
+        member ? styles.contentCompact : null,
+        { paddingTop: insets.top + space.xs },
+      ]}
       keyboardShouldPersistTaps="handled"
+      onLayout={(e) => setViewHeight(e.nativeEvent.layout.height)}
+      onContentSizeChange={(_w, h) => (member && !welcome ? refit(h) : undefined)}
     >
       {member && welcome ? (
         <ProfileForm welcome onDone={finishWelcome} />
       ) : member ? (
         <>
-          <ScreenTitle>{q.title}</ScreenTitle>
+          <ScreenTitle compact>{q.title}</ScreenTitle>
           <Ticket
+            compact
             stub={
-              <>
+              <Text style={styles.memberLine} numberOfLines={1}>
                 <Text style={[styles.member, strongText(style), { color: palette.text }]}>
                   {member.name}
                 </Text>
-                <Text style={{ color: palette.textMuted, fontSize: 13 }} selectable>
-                  {member.cardCode}
+                <Text style={[styles.code, { color: palette.textMuted }]} selectable>
+                  {`  ·  ${member.cardCode}`}
                 </Text>
-              </>
+              </Text>
             }
           >
-            <TenantLogo size={40} wide />
+            <TenantLogo size={26} wide />
             <View style={styles.qrBox} accessibilityLabel={t.cardCode(member.cardCode)} accessible>
               <QRCode
                 value={member.cardCode}
-                size={210}
+                size={qrSize}
                 backgroundColor="#FFFFFF"
                 color="#000000"
               />
@@ -103,6 +119,9 @@ export default function CardScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  contentCompact: { gap: space.md, paddingBottom: space.md },
+  memberLine: { textAlign: 'center' },
+  code: { fontSize: 13 },
   content: {
     padding: space.lg,
     gap: space.lg,
@@ -111,26 +130,27 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingBottom: space.xxl,
   },
-  qrBox: { backgroundColor: '#FFFFFF', padding: 10, borderRadius: radius.sm },
-  hint: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  member: { fontSize: 18, lineHeight: 24 },
+  // Marge blanche autour du QR code (zone de silence) pour la lecture en caisse.
+  qrBox: { backgroundColor: '#FFFFFF', padding: 8, borderRadius: radius.sm },
+  hint: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  member: { fontSize: 15 },
   balance: {
     borderRadius: radius.lg,
     alignItems: 'center',
-    paddingHorizontal: space.xl,
-    paddingVertical: space.xl,
-    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    gap: space.xs,
   },
-  points: { fontSize: 56, lineHeight: 70, textAlign: 'center' },
-  next: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  points: { fontSize: 48, lineHeight: 56, textAlign: 'center' },
+  next: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
   gifts: {
-    marginTop: space.sm,
-    minHeight: 48,
-    paddingHorizontal: space.xl,
+    marginTop: space.xs,
+    minHeight: 44,
+    paddingHorizontal: space.lg,
     borderWidth: 2,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  giftsText: { fontSize: 16, lineHeight: 21 },
+  giftsText: { fontSize: 15, lineHeight: 20 },
 });

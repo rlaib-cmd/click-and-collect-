@@ -88,7 +88,7 @@ export default function OrderScreen() {
           { paddingTop: insets.top + 4, paddingBottom: TAB_BAR_CLEARANCE + 24 },
         ]}
       >
-        <ScreenTitle>{messages.orders.current}</ScreenTitle>
+        <ScreenTitle compact>{messages.orders.current}</ScreenTitle>
         <OrderTicket order={order} restaurantName={saved?.restaurantName} />
         {!payable && order.status !== 'cancelled' ? (
           <Text style={[styles.eta, { color: palette.textMuted }]}>

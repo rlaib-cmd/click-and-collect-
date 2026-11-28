@@ -14,9 +14,9 @@ const UNCHECKED = ['pending_payment', 'payment_failed', 'cancelled', 'refunded']
 
 /** Taille du numéro selon sa longueur : il tient toujours sur une ligne à 390 points de large. */
 export function numberFontSize(label: string): number {
-  if (label.length <= 5) return 116;
-  if (label.length === 6) return 96;
-  return 78;
+  if (label.length <= 5) return 100;
+  if (label.length === 6) return 84;
+  return 70;
 }
 
 /**
@@ -35,6 +35,7 @@ export function OrderTicket({
   const checked = !UNCHECKED.includes(order.status);
   return (
     <Ticket
+      compact
       stubColor={palette.primary}
       stub={
         <>
@@ -49,7 +50,7 @@ export function OrderTicket({
         </>
       }
     >
-      <TenantLogo size={40} wide />
+      <TenantLogo size={28} wide />
       <View style={styles.status} accessibilityLiveRegion="polite">
         {checked ? (
           <View style={[styles.check, { backgroundColor: palette.primary }]}>

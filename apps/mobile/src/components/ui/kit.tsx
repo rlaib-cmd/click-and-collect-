@@ -36,11 +36,23 @@ export function Card({
 }
 
 /** Grand titre centré d'un écran à onglet (« Ma carte », « Ma commande », « Mon compte »). */
-export function ScreenTitle({ children }: { children: string }) {
+export function ScreenTitle({
+  children,
+  compact = false,
+}: {
+  children: string;
+  /** Écrans qui doivent tenir sans défilement (Ma carte, Ma commande). */
+  compact?: boolean;
+}) {
   const { palette, style } = useTenant();
   return (
     <Text
-      style={[styles.screenTitle, displayText(style), { color: palette.text }]}
+      style={[
+        styles.screenTitle,
+        displayText(style),
+        compact ? styles.screenTitleCompact : null,
+        { color: palette.text },
+      ]}
       accessibilityRole="header"
     >
       {children}
@@ -79,23 +91,34 @@ export function SectionHeader({
 
 /**
  * Ticket à détacher : partie haute, ligne pointillée avec deux encoches, talon en bas.
- * `stubColor` colore le talon (couleur de l'enseigne pour « Comptoir retrait »).
+ * `stubColor` colore le talon (couleur de l'enseigne pour « Comptoir retrait ») ; `compact` resserre
+ * les marges pour qu'un écran tienne sans défilement.
  */
 export function Ticket({
   children,
   stub,
   stubColor,
+  compact = false,
 }: {
   children: ReactNode;
   stub?: ReactNode;
   stubColor?: string;
+  compact?: boolean;
 }) {
   const { palette } = useTenant();
   const paper = cardBackground(palette);
   const hole = pageBackground(palette);
   return (
     <View style={[styles.ticket, softShadow(palette, 2)]}>
-      <View style={[styles.ticketTop, { backgroundColor: paper }]}>{children}</View>
+      <View
+        style={[
+          styles.ticketTop,
+          compact ? styles.ticketTopCompact : null,
+          { backgroundColor: paper },
+        ]}
+      >
+        {children}
+      </View>
       <View
         style={[styles.perforation, { backgroundColor: stubColor ?? paper }]}
         accessibilityElementsHidden
@@ -106,7 +129,13 @@ export function Ticket({
         <View style={[styles.notch, styles.notchLeft, { backgroundColor: hole }]} />
         <View style={[styles.notch, styles.notchRight, { backgroundColor: hole }]} />
       </View>
-      <View style={[styles.ticketStub, { backgroundColor: stubColor ?? paper }]}>
+      <View
+        style={[
+          styles.ticketStub,
+          compact ? styles.ticketStubCompact : null,
+          { backgroundColor: stubColor ?? paper },
+        ]}
+      >
         {stub ?? <View style={styles.emptyStub} />}
       </View>
     </View>
@@ -163,6 +192,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   screenTitle: { fontSize: 34, lineHeight: 42, textAlign: 'center' },
+  screenTitleCompact: { fontSize: 26, lineHeight: 32 },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,6 +212,8 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
     gap: space.md,
   },
+  ticketTopCompact: { paddingTop: space.md, paddingBottom: space.xs, gap: space.sm },
+  ticketStubCompact: { paddingTop: space.xs, paddingBottom: space.md },
   perforation: { height: NOTCH, justifyContent: 'center', overflow: 'hidden' },
   perforationTop: { position: 'absolute', top: 0, left: 0, right: 0, height: NOTCH / 2 },
   dots: {

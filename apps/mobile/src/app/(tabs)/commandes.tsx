@@ -52,7 +52,7 @@ export default function OrdersTab() {
         { paddingTop: insets.top + space.xs, paddingBottom: TAB_BAR_CLEARANCE + space.xxl },
       ]}
     >
-      <ScreenTitle>{live ? t.current : t.title}</ScreenTitle>
+      <ScreenTitle compact>{live ? t.current : t.title}</ScreenTitle>
 
       {live && tracking.data ? (
         <>
@@ -163,7 +163,7 @@ function Empty() {
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: space.lg,
-    gap: space.lg,
+    gap: space.md,
     maxWidth: 520,
     width: '100%',
     alignSelf: 'center',
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.lg,
     paddingHorizontal: space.lg,
-    minHeight: 68,
+    minHeight: 56,
   },
   pointsText: { flex: 1, fontSize: 20, lineHeight: 26 },
   empty: { alignItems: 'center', padding: space.xl, gap: space.md },
