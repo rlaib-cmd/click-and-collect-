@@ -15,6 +15,7 @@ import {
 } from '@/api/hooks';
 import { useCart } from '@/cart/CartProvider';
 import { OrderTicket } from '@/components/OrderTicket';
+import { OrderTimeline } from '@/components/OrderTimeline';
 import {
   Card,
   ErrorState,
@@ -34,12 +35,6 @@ import { SavedCardPay } from '@/payments/SavedCardPay';
 import { titleStyle } from '@/components/brand';
 import { TAB_BAR_CLEARANCE } from '@/components/layout';
 import { useTenant } from '@/tenant/TenantProvider';
-
-const STEPS = {
-  pickup: ['paid', 'accepted', 'preparing', 'ready', 'completed'],
-  delivery: ['paid', 'accepted', 'preparing', 'out_for_delivery', 'completed'],
-} as const;
-type StepKey = keyof typeof messages.order.steps;
 
 /** Paiement puis suivi de la commande (sections 4 et 5). */
 export default function OrderScreen() {
@@ -79,6 +74,10 @@ export default function OrderScreen() {
   if (token === undefined || !order) return <Loading />;
   const payable = order.status === 'pending_payment' || order.status === 'payment_failed';
   const points = saved?.pointsEarned ?? 0;
+  // Envoyée au restaurant (payée ou à payer sur place) : la frise du suivi a un sens.
+  const sent =
+    order.history.some((h) => h.status === 'paid' || h.status === 'confirmed') ||
+    !['pending_payment', 'payment_failed', 'cancelled', 'refunded'].includes(order.status);
 
   return (
     <View style={[styles.screen, { backgroundColor: pageBackground(palette) }]}>
@@ -90,6 +89,7 @@ export default function OrderScreen() {
       >
         <ScreenTitle compact>{messages.orders.current}</ScreenTitle>
         <OrderTicket order={order} restaurantName={saved?.restaurantName} />
+        {sent ? <OrderTimeline order={order} timeZone={tz} /> : null}
         {!payable && order.status !== 'cancelled' ? (
           <Text style={[styles.eta, { color: palette.textMuted }]}>
             {order.scheduled
@@ -112,13 +112,10 @@ export default function OrderScreen() {
             merchantName={config.tenant.name}
           />
         ) : null}
-        {order.status === 'cancelled' ? (
+        {order.status === 'cancelled' && !sent ? (
           <Text style={{ color: palette.textMuted, textAlign: 'center' }}>
             {messages.order.cancelledHelp}
           </Text>
-        ) : null}
-        {!payable && !['cancelled', 'refunded'].includes(order.status) ? (
-          <Steps order={order} />
         ) : null}
 
         {points > 0 && !['cancelled', 'refunded'].includes(order.status) ? (
@@ -334,37 +331,6 @@ function PickupCard({ order }: { order: OrderTracking }) {
         </Text>
       ) : null}
       <Text style={{ color: palette.textMuted, textAlign: 'center' }}>{messages.pay.qrHint}</Text>
-    </Card>
-  );
-}
-
-function Steps({ order }: { order: OrderTracking }) {
-  const { palette } = useTenant();
-  const steps: readonly StepKey[] = STEPS[order.mode];
-  // « Confirmée » (à payer sur place) occupe la première étape, comme « payée ».
-  const current = steps.indexOf((order.status === 'confirmed' ? 'paid' : order.status) as StepKey);
-  return (
-    <Card style={styles.steps}>
-      <View accessibilityRole="progressbar" style={styles.stepsInner}>
-        {steps.map((s, i) => {
-          const done = i <= current;
-          return (
-            <View key={s} style={styles.step}>
-              <View
-                style={[styles.dot, { backgroundColor: done ? palette.accent : palette.border }]}
-              />
-              <Text
-                style={{
-                  color: done ? palette.text : palette.textMuted,
-                  fontWeight: i === current ? '700' : '400',
-                }}
-              >
-                {messages.order.steps[s]}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
     </Card>
   );
 }

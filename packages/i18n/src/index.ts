@@ -192,6 +192,22 @@ export const fr = {
       completed: 'Remise',
     },
     cancelledHelp: "Le délai de paiement est dépassé. Vous n'avez pas été débité.",
+    /** Frise du suivi (statuts de la caisse, du KDS ou du back-office). */
+    timeline: {
+      title: 'Suivi de ta commande',
+      live: 'Mise à jour automatique',
+      sent: 'Commande envoyée',
+      accepted: 'Acceptée par le restaurant',
+      preparing: 'En préparation',
+      ready: 'Prête à retirer',
+      readyDelivery: 'Prête',
+      out_for_delivery: 'En livraison',
+      completed: 'Récupérée',
+      completedDelivery: 'Livrée',
+      now: 'En cours',
+      cancelled: 'Commande annulée',
+      cancelledHint: 'Ta commande a été annulée par le restaurant.',
+    },
   },
   payment: {
     title: 'Paiement',

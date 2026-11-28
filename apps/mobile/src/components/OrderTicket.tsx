@@ -2,7 +2,9 @@ import type { OrderTracking } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTenant } from '@/tenant/TenantProvider';
+import { statusLabel } from '@/lib/tracking';
 import { Icon } from './icons';
+import { OrderProgress } from './OrderTimeline';
 import { TenantLogo } from './TenantLogo';
 import { Ticket } from './ui/kit';
 import { displayText, strongText } from './ui/tokens';
@@ -27,7 +29,7 @@ export function OrderTicket({
   order,
   restaurantName,
 }: {
-  order: Pick<OrderTracking, 'number' | 'status' | 'mode'>;
+  order: Pick<OrderTracking, 'number' | 'status' | 'mode' | 'history'>;
   restaurantName?: string | undefined;
 }) {
   const { palette, style } = useTenant();
@@ -58,7 +60,7 @@ export function OrderTicket({
           </View>
         ) : null}
         <Text style={[styles.statusText, strongText(style), { color: palette.text }]}>
-          {messages.order.status[order.status]}
+          {statusLabel(order)}
         </Text>
       </View>
       <Text
@@ -72,6 +74,7 @@ export function OrderTicket({
       >
         {label}
       </Text>
+      <OrderProgress order={order} />
     </Ticket>
   );
 }
