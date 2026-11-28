@@ -545,6 +545,8 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     return c.json(log);
   });
 
+  // Teste les identifiants Splash360 du serveur (jeton, puis lecture de leur carte) : le même
+  // résultat pour tous les restaurants ; le restaurant ne sert qu'au journal (lot 27).
   app.post('/restaurants/:id/splash360/test', async (c) => {
     const denied = allow(c, 'payments');
     if (denied) return denied;
@@ -838,21 +840,9 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     return c.body(null, 204);
   });
 
-  // ——— Design et textes légaux ———
-  app.get(
-    '/theme',
-    async (c) => allow(c, 'design') ?? c.json(await deps.admin.getTheme(tenantId(c))),
-  );
-
-  app.put('/theme', async (c) => {
-    const denied = allow(c, 'design');
-    if (denied) return denied;
-    const input = await body(c, themeUpdateSchema);
-    if (!input) return apiError(c, 'invalid_request', 'Design invalide');
-    await deps.admin.updateTheme(tenantId(c), input);
-    await audit(c, 'theme.update', null, input);
-    return c.body(null, 204);
-  });
+  // ——— Design ———
+  // Lot 27 : l'ancienne publication directe (GET/PUT /theme) est retirée, aucun client ne
+  // l'appelait plus ; le studio passe par le brouillon et la publication (ADR 0016, 0033).
 
   // ——— Studio design (lot 12, ADR 0016) : brouillon, aperçu, publication ———
   const liveTheme = async (c: C): Promise<ThemeRecord> =>

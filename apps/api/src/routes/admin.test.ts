@@ -204,28 +204,43 @@ describe('design, carte et réglages', () => {
       style: { header: 'brand', corners: 'square', uppercaseTitles: true, pattern: 'checker' },
       loyaltyColor: '#F2B705',
     };
+    const owner = await as('gerant@bella.test');
     expect(
       (
-        await setup.app.request('/v1/admin/theme', {
+        await setup.app.request('/v1/admin/theme/draft', {
           method: 'PUT',
-          headers: await as('gerant@bella.test'),
+          headers: owner,
           body: JSON.stringify(theme),
         })
       ).status,
     ).toBe(204);
+    expect(
+      (await setup.app.request('/v1/admin/theme/publish', { method: 'POST', headers: owner }))
+        .status,
+    ).toBe(200);
     const config = tenantConfigSchema.parse(
       await (await setup.app.request('/v1/tenants/bella/config')).json(),
     );
     expect(config.theme).toEqual(theme);
     expect(
       (
-        await setup.app.request('/v1/admin/theme', {
+        await setup.app.request('/v1/admin/theme/draft', {
           method: 'PUT',
           headers: await as('equipe@bella.test'),
           body: JSON.stringify(theme),
         })
       ).status,
     ).toBe(403);
+    // Lot 27 : l'ancienne publication directe n'existe plus.
+    expect(
+      (
+        await setup.app.request('/v1/admin/theme', {
+          method: 'PUT',
+          headers: owner,
+          body: JSON.stringify(theme),
+        })
+      ).status,
+    ).toBe(404);
   });
 
   it('un produit masqué disparaît de la carte et ne peut plus être commandé', async () => {

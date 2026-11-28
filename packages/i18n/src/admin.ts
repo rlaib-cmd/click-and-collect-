@@ -500,11 +500,14 @@ export const adminFr = {
       disconnect: 'Revenir à la démonstration',
       confirmConnect:
         'Brancher ce restaurant sur la vraie caisse Splash360 ? Les commandes arriveront en caisse.',
-      test: 'Tester la connexion',
+      /** Lot 27 : le test vérifie les accès Splash360 posés sur le serveur, pas ce restaurant. */
+      test: 'Tester les accès Splash360 du serveur',
+      testHint:
+        'Vérifie les identifiants Splash360 du serveur (jeton, puis lecture de leur carte) ; ne dit rien de la caisse ni de la station de ce restaurant.',
       testing: 'Test en cours…',
       testOk: (products: number, categories: number) =>
-        `Connexion réussie : ${products} produits dans ${categories} catégories.`,
-      testFailed: (message: string) => `Connexion impossible : ${message}`,
+        `Accès du serveur valides : leur carte compte ${products} produits dans ${categories} catégories.`,
+      testFailed: (message: string) => `Accès du serveur refusés : ${message}`,
     },
     /** Webhooks Splash360 (lot 23, ADR 0029). */
     webhooks: {

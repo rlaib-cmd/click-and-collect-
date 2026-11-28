@@ -44,3 +44,4 @@ l'icône et l'écran de démarrage sont dans le binaire : ils demandent une nouv
 - Les applications natives déjà installées appliquent le design publié sans mise à jour ; le lien
   d'aperçu, lui, ouvre la version web (le binaire n'a pas d'adresse à paramètres).
 - `PUT /admin/theme` (publication directe) reste disponible pour l'outillage et les tests.
+  _Lot 27 (ADR 0033) : `GET/PUT /admin/theme` retirées, aucun client ne les appelait plus._

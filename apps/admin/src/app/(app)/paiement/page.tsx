@@ -225,6 +225,7 @@ export default function PaymentsPage() {
               <td className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
                 <button
                   type="button"
+                  title={t.pos.testHint}
                   disabled={!data.splash360Configured}
                   onClick={() => void test(r.id)}
                 >
