@@ -36,6 +36,16 @@ ni de dépendance native n'est permis.
 - **Produit à la une** de l'accueil : premier produit mis en avant avec photo, sinon premier produit
   disponible avec photo (`heroProduct`, testé).
 
+- **Choix du restaurant** (« Où veux-tu commander ? ») : mode en tête, « Autour de moi »
+  (expo-location, autorisation au premier plan demandée au geste), adresse ou ville tapée, ou la
+  liste ; tri par distance à vol d'oiseau. Ajouts d'API rétrocompatibles : `RestaurantDto.latitude`
+  / `longitude` (null par défaut côté contrat) et `GET /v1/tenants/:sous-domaine/geo/search?scope=place`
+  (rue ou ville, sans filtre « numéro et rue »), en cache 5 min. Le client ne parle qu'à l'API
+  (ADR 0002) ; sans ces ajouts déployés, pas de distance et la recherche de ville ne trouve rien.
+- **Suivi** : frise Commande envoyée → Acceptée par le restaurant → En préparation → Prête à
+  retirer (→ En livraison) → Récupérée, calculée à partir des seuls statuts existants
+  (`packages/core/src/status.ts`) et de l'historique ; aucun statut ajouté.
+
 ## Conséquences
 
 - Toutes les enseignes adoptent la police et la navigation si la proposition est retenue.
