@@ -13,6 +13,13 @@ describe('restaurants et carte', () => {
     expect(body.restaurants.map((r) => r.id)).toEqual([BELLA_RESTO]);
   });
 
+  it('donne la position de chaque restaurant (null si inconnue) pour le tri par distance', async () => {
+    const res = await app.request('/v1/tenants/bella/restaurants');
+    const raw = (await res.json()) as { restaurants: Record<string, unknown>[] };
+    expect(raw.restaurants[0]).toHaveProperty('latitude');
+    expect(raw.restaurants[0]).toHaveProperty('longitude');
+  });
+
   it('sert la carte conforme au contrat, catégories dans l’ordre', async () => {
     const res = await app.request(`/v1/tenants/bella/restaurants/${BELLA_RESTO}/menu`);
     expect(res.status).toBe(200);
