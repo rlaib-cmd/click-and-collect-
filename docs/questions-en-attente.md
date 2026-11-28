@@ -90,3 +90,15 @@ Questions pour Splash360 (Abdoul). Chacune indique le choix provisoire retenu.
 | Y18 | ~~Validité des points~~ — **répondu (26/11)** : les points n'expirent pas | `validity` jamais affiché |
 | Y19 | ~~Valeur du plafond de solde~~ — **répondu (26/11)** : exposée dans une **prochaine version** de l'API YouFID (`MAX_POINTS_REACHED`) | Refus `balance_cap` visible au back-office, sans contrôle préalable, jusqu'à cette version |
 | Y20 | **Route 12, identifiants des questions de profil** (27/11) : YouFID refuse `NAME`, `EMAIL` et `BIRTH` avec l'id `0` (« SQLSTATE[23000] … foreign key constraint fails ») ; seule la question en attente est connue (`SMS_OPTIN`, id 1, tant que le client n'a pas répondu au consentement SMS). Quels sont les id de `NAME`, `EMAIL`, `BIRTH`, `GENDER`, ou la route peut-elle accepter le seul `type` ? | Prénom, e-mail et date de naissance gardés localement et affichés par l'application ; envoyés à YouFID seulement quand leur question est en attente (échec journalisé avec le message de YouFID) |
+| Y21 | **Accord SMS promotionnel et YouFID** (ADR 0032) : l'accord « offres par SMS » recueilli par l'application doit-il être transmis à YouFID (route 11, accord SMS) ? Et **qui envoie les SMS promotionnels** : Splash360 / YouFID, ou l'application elle-même (Brevo) ? | Accord gardé dans `loyalty_member_consents` seulement ; route 11 jamais appelée, aucun SMS promotionnel envoyé |
+
+## Consentements RGPD (ADR 0032)
+
+Questions pour le propriétaire. Chacune indique le choix provisoire retenu.
+
+| # | Question | Choix provisoire |
+|---|---|---|
+| C1 | **Textes juridiques** : conditions générales d'utilisation et de vente, règlement du programme de fidélité, politique de confidentialité (responsable du traitement, finalités, durées, sous-traitants dont YouFID, Stripe, Brevo, droits et contact). Qui les rédige, et la version de départ est-elle le 29/11/2026 ? | Sections « À compléter » dans Informations légales (texte d'attente neutre) ; versions `2026-11-29` dans `@splash360/core` |
+| C2 | Les membres inscrits **avant** ce lot (aucune trace d'acceptation) doivent-ils accepter à nouveau les documents et choisir leurs offres à leur prochaine connexion ? | Non : « Date d'acceptation non enregistrée » dans Mes préférences, offres à « non » |
+| C3 | Case « offres de l'enseigne » du **paiement** : rester attachée au client de la commande (sans canal), ou devenir deux cases SMS / e-mail journalisées (source `checkout`) pour un membre connecté ? | Inchangée (`customers.marketing_consent`) |
+| C4 | Une **nouvelle version** d'un document doit-elle redemander l'acceptation (conditions, règlement) ou seulement être annoncée ? | Rien n'est redemandé ; la version acceptée reste dans le journal |
