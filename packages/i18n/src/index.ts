@@ -350,7 +350,7 @@ export const fr = {
     home: 'Accueil',
     rewards: 'Avantages',
     order: 'Commander',
-    card: 'Mon QR',
+    card: 'Ma carte',
     orders: 'Commandes',
     account: 'Mon compte',
   },
@@ -364,7 +364,7 @@ export const fr = {
   },
   /** Onglet « Mon QR » : carte de membre en ticket, solde et prochain cadeau. */
   qr: {
-    title: 'Mon QR',
+    title: 'Ma carte',
     hint: 'À présenter en caisse avant de payer',
     points: (n: number) => `${n} ${pts(n)}`,
     nextGift: (name: string, cost: number) => `${name} dès ${cost} ${pts(cost)}`,
