@@ -1,6 +1,12 @@
 'use client';
 
-import { adminPromosSchema, promoInputSchema, type AdminPromoDto } from '@splash360/contracts';
+import {
+  adminPromosSchema,
+  promoInputSchema,
+  promoUpdateSchema,
+  type AdminPromoDto,
+} from '@splash360/contracts';
+import { canDeletePromo } from '@splash360/core';
 import { messages } from '@splash360/i18n';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
@@ -17,6 +23,13 @@ const toCents = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
 const describe = (p: AdminPromoDto) =>
   p.kind === 'percent' ? `−${p.value} %` : `−${euros(p.value)}`;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-FR') : '—');
+/** Date ISO → « AAAA-MM-JJ » du champ date (heure locale du navigateur). */
+const dateInput = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 const EMPTY = {
   code: '',
@@ -28,28 +41,72 @@ const EMPTY = {
   maxUses: '',
 };
 
-/** Codes promo de l'enseigne (lot 11, ADR 0015) : création, désactivation, utilisations. */
+/**
+ * Codes promo de l'enseigne (lot 11, ADR 0015) : création, modification et suppression (lot 27 :
+ * remise figée une fois le code utilisé, suppression d'un code jamais utilisé), désactivation.
+ */
 export default function PromosPage() {
   const { auth } = useSession();
   const { data, error: loadError, reload } = useApi('/promos', adminPromosSchema);
   const [form, setForm] = useState(EMPTY);
+  const [editing, setEditing] = useState<AdminPromoDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const locked = editing !== null && editing.uses > 0;
 
-  const create = async (e: FormEvent) => {
+  const fields = () => ({
+    kind: form.kind,
+    value: form.kind === 'percent' ? Number(form.value) : toCents(form.value),
+    minSubtotalCents: form.minSubtotal ? toCents(form.minSubtotal) : 0,
+    startsAt: form.startsAt ? new Date(`${form.startsAt}T00:00:00`).toISOString() : null,
+    endsAt: form.endsAt ? new Date(`${form.endsAt}T23:59:59`).toISOString() : null,
+    maxUses: form.maxUses ? Number(form.maxUses) : null,
+  });
+
+  const done = async () => {
+    setForm(EMPTY);
+    setEditing(null);
+    setError(null);
+    await reload();
+  };
+
+  const save = async (e: FormEvent) => {
     e.preventDefault();
-    const body = promoInputSchema.safeParse({
-      code: form.code,
-      kind: form.kind,
-      value: form.kind === 'percent' ? Number(form.value) : toCents(form.value),
-      minSubtotalCents: form.minSubtotal ? toCents(form.minSubtotal) : 0,
-      startsAt: form.startsAt ? new Date(`${form.startsAt}T00:00:00`).toISOString() : null,
-      endsAt: form.endsAt ? new Date(`${form.endsAt}T23:59:59`).toISOString() : null,
-      maxUses: form.maxUses ? Number(form.maxUses) : null,
-    });
-    if (!body.success) return setError(messages.admin.common.error);
     try {
-      await api(auth, '/promos', createdSchema, { method: 'POST', body: body.data });
-      setForm(EMPTY);
+      if (editing) {
+        const body = promoUpdateSchema.safeParse(fields());
+        if (!body.success) return setError(messages.admin.common.error);
+        await api(auth, `/promos/${editing.id}`, z.undefined(), { method: 'PUT', body: body.data });
+      } else {
+        const body = promoInputSchema.safeParse({ code: form.code, ...fields() });
+        if (!body.success) return setError(messages.admin.common.error);
+        await api(auth, '/promos', createdSchema, { method: 'POST', body: body.data });
+      }
+      await done();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : messages.admin.common.error);
+    }
+  };
+
+  const edit = (p: AdminPromoDto) => {
+    setEditing(p);
+    setError(null);
+    setForm({
+      code: p.code,
+      kind: p.kind,
+      value: p.kind === 'percent' ? String(p.value) : (p.value / 100).toFixed(2).replace('.', ','),
+      minSubtotal:
+        p.minSubtotalCents > 0 ? (p.minSubtotalCents / 100).toFixed(2).replace('.', ',') : '',
+      startsAt: dateInput(p.startsAt),
+      endsAt: dateInput(p.endsAt),
+      maxUses: p.maxUses === null ? '' : String(p.maxUses),
+    });
+  };
+
+  const remove = async (p: AdminPromoDto) => {
+    if (!window.confirm(t.confirmDelete(p.code))) return;
+    try {
+      await api(auth, `/promos/${p.id}`, z.undefined(), { method: 'DELETE' });
+      if (editing?.id === p.id) setEditing(null);
       setError(null);
       await reload();
     } catch (err) {
@@ -116,21 +173,31 @@ export default function PromosPage() {
                 {p.uses} / {p.maxUses ?? t.unlimited}
               </td>
               <td>{p.active ? t.active : t.inactive}</td>
-              <td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                <button type="button" className="link" onClick={() => edit(p)}>
+                  {t.edit}
+                </button>{' '}
                 <button type="button" className="link" onClick={() => void toggle(p)}>
                   {p.active ? t.deactivate : t.activate}
-                </button>
+                </button>{' '}
+                {canDeletePromo(p.uses) ? (
+                  <button type="button" className="link danger" onClick={() => void remove(p)}>
+                    {t.delete}
+                  </button>
+                ) : null}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <form className="card stack" onSubmit={(e) => void create(e)}>
-        <h2>{t.create}</h2>
+      <form className="card stack" onSubmit={(e) => void save(e)}>
+        <h2>{editing ? t.editTitle(editing.code) : t.create}</h2>
+        {locked ? <p className="muted">{t.lockedHint}</p> : null}
         <div className="row wrap">
           <input
             required
+            disabled={editing !== null}
             aria-label={t.code}
             placeholder={t.code}
             value={form.code}
@@ -138,6 +205,7 @@ export default function PromosPage() {
           />
           <select
             aria-label={t.kind}
+            disabled={locked}
             value={form.kind}
             onChange={(e) => setForm({ ...form, kind: e.target.value as 'percent' | 'fixed' })}
           >
@@ -146,6 +214,7 @@ export default function PromosPage() {
           </select>
           <input
             required
+            disabled={locked}
             inputMode="decimal"
             aria-label={form.kind === 'percent' ? t.valuePercent : t.valueEuros}
             placeholder={form.kind === 'percent' ? t.valuePercent : t.valueEuros}
@@ -185,8 +254,20 @@ export default function PromosPage() {
             onChange={(e) => setForm({ ...form, maxUses: e.target.value })}
           />
           <button type="submit" className="primary">
-            {t.create}
+            {editing ? messages.admin.common.save : t.create}
           </button>
+          {editing ? (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                setEditing(null);
+                setForm(EMPTY);
+              }}
+            >
+              {messages.admin.common.cancel}
+            </button>
+          ) : null}
         </div>
         {error ? (
           <p className="error" role="alert">

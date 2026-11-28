@@ -14,7 +14,21 @@ export interface PromoAdminStore {
   /** 'conflict' : ce code existe déjà dans l'enseigne. */
   createPromo(tenantId: string, promo: PromoCode): Promise<{ id: string } | 'conflict'>;
   setPromoActive(tenantId: string, promoId: string, active: boolean): Promise<boolean>;
+  /**
+   * Modifie un code (lot 27) ; le code et l'état actif ne changent pas. « used » : le code a servi
+   * entre-temps et la remise change, ou le plafond passerait sous les utilisations (contrôle
+   * atomique, la règle est `promoEditProblem`).
+   */
+  updatePromo(
+    tenantId: string,
+    promoId: string,
+    promo: Omit<PromoCode, 'code' | 'active'>,
+  ): Promise<'ok' | 'not_found' | 'used'>;
+  /** Supprime un code jamais utilisé ; « used » sinon (on le désactive alors). */
+  deletePromo(tenantId: string, promoId: string): Promise<'deleted' | 'not_found' | 'used'>;
 }
+
+const PROMO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Row {
   id: string;
@@ -63,6 +77,35 @@ export function createPostgresPromoStore(sql: Sql): PromoAdminStore {
         on conflict (tenant_id, code) do nothing
         returning id`;
       return row ? { id: row.id } : 'conflict';
+    },
+
+    async updatePromo(tenantId, promoId, p) {
+      if (!PROMO_UUID.test(promoId)) return 'not_found';
+      const uses = sql`(select count(*) from public.promo_redemptions r where r.promo_code_id = p.id)`;
+      const rows = await sql`
+        update public.promo_codes p set kind = ${p.kind}, value = ${p.value},
+          min_subtotal_cents = ${p.minSubtotalCents}, starts_at = ${p.startsAt}, ends_at = ${p.endsAt},
+          max_uses = ${p.maxUses}
+        where p.tenant_id = ${tenantId} and p.id = ${promoId}
+          and ((p.kind = ${p.kind} and p.value = ${p.value}) or ${uses} = 0)
+          and (${p.maxUses}::int is null or ${p.maxUses}::int >= ${uses})
+        returning p.id`;
+      if (rows.length > 0) return 'ok';
+      const [exists] = await sql`select 1 from public.promo_codes
+                                 where tenant_id = ${tenantId} and id = ${promoId}`;
+      return exists ? 'used' : 'not_found';
+    },
+
+    async deletePromo(tenantId, promoId) {
+      if (!PROMO_UUID.test(promoId)) return 'not_found';
+      const rows = await sql`
+        delete from public.promo_codes p where p.tenant_id = ${tenantId} and p.id = ${promoId}
+          and not exists (select 1 from public.promo_redemptions r where r.promo_code_id = p.id)
+        returning p.id`;
+      if (rows.length > 0) return 'deleted';
+      const [exists] = await sql`select 1 from public.promo_codes
+                                 where tenant_id = ${tenantId} and id = ${promoId}`;
+      return exists ? 'used' : 'not_found';
     },
 
     async setPromoActive(tenantId, promoId, active) {

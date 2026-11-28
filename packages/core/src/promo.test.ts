@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Totals } from './fees';
 import { cents } from './money';
-import { applyPromo, normalizePromoCode, validatePromoDefinition, type PromoCode } from './promo';
+import {
+  applyPromo,
+  canDeletePromo,
+  normalizePromoCode,
+  promoEditProblem,
+  validatePromoDefinition,
+  type PromoCode,
+} from './promo';
 
 const now = new Date('2026-11-23T12:00:00Z');
 const totals = (subtotal: number, delivery = 0, reward = 0): Totals => ({
@@ -110,5 +117,46 @@ describe('codes promo', () => {
     expect(validatePromoDefinition(promo({ startsAt: now, endsAt: new Date('2026-01-01') }))).toBe(
       'dates',
     );
+  });
+});
+
+describe('modification et suppression d’un code (lot 27)', () => {
+  const base: PromoCode = {
+    code: 'BIENVENUE',
+    kind: 'percent',
+    value: 10,
+    minSubtotalCents: 0,
+    startsAt: null,
+    endsAt: null,
+    maxUses: 100,
+    active: true,
+  };
+
+  it('tout se modifie tant que le code n’a pas servi, sauf le code lui-même', () => {
+    const unused = { ...base, uses: 0 };
+    expect(promoEditProblem(unused, { ...base, kind: 'fixed', value: 500, maxUses: 5 })).toBeNull();
+    expect(promoEditProblem(unused, { ...base, code: 'AUTRE' })).toBe('code');
+    expect(promoEditProblem(unused, { ...base, value: 150 })).toBe('value');
+  });
+
+  it('une fois utilisé : remise figée, dates, minimum et plafond modifiables', () => {
+    const used = { ...base, uses: 3 };
+    expect(promoEditProblem(used, { ...base, value: 20 })).toBe('used_value');
+    expect(promoEditProblem(used, { ...base, kind: 'fixed' })).toBe('used_value');
+    expect(
+      promoEditProblem(used, {
+        ...base,
+        minSubtotalCents: 1500,
+        endsAt: new Date('2026-12-31T23:00:00Z'),
+        maxUses: 3,
+      }),
+    ).toBeNull();
+    expect(promoEditProblem(used, { ...base, maxUses: 2 })).toBe('max_uses_below_uses');
+    expect(promoEditProblem(used, { ...base, maxUses: null })).toBeNull();
+  });
+
+  it('se supprime seulement s’il n’a jamais servi', () => {
+    expect(canDeletePromo(0)).toBe(true);
+    expect(canDeletePromo(1)).toBe(false);
   });
 });

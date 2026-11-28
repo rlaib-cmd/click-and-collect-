@@ -567,6 +567,9 @@ export const promoInputSchema = z.object({
   maxUses: z.number().int().positive().nullable(),
 });
 
+/** Modification d'un code (lot 27) : tout sauf le code ; remise figée une fois le code utilisé. */
+export const promoUpdateSchema = promoInputSchema.omit({ code: true });
+
 export const adminPromoSchema = promoInputSchema.extend({
   id: z.uuid(),
   active: z.boolean(),
@@ -577,4 +580,5 @@ export const adminPromoSchema = promoInputSchema.extend({
 export const adminPromosSchema = z.object({ promos: z.array(adminPromoSchema) });
 
 export type PromoInput = z.infer<typeof promoInputSchema>;
+export type PromoUpdate = z.infer<typeof promoUpdateSchema>;
 export type AdminPromoDto = z.infer<typeof adminPromoSchema>;

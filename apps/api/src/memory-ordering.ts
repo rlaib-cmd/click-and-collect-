@@ -634,6 +634,24 @@ export function createMemoryOrderBackend(
       Object.assign(p, { active });
       return Promise.resolve(true);
     },
+    updatePromo(tenantId, promoId, next) {
+      const p = promos.find((x) => x.tenantId === tenantId && x.id === promoId);
+      if (!p) return Promise.resolve('not_found' as const);
+      const uses = redemptions.filter((r) => r.promoId === p.id).length;
+      const valueChanged = next.kind !== p.kind || next.value !== p.value;
+      if ((valueChanged && uses > 0) || (next.maxUses !== null && next.maxUses < uses))
+        return Promise.resolve('used' as const);
+      Object.assign(p, next);
+      return Promise.resolve('ok' as const);
+    },
+    deletePromo(tenantId, promoId) {
+      const i = promos.findIndex((x) => x.tenantId === tenantId && x.id === promoId);
+      const p = promos[i];
+      if (!p) return Promise.resolve('not_found' as const);
+      if (redemptions.some((r) => r.promoId === p.id)) return Promise.resolve('used' as const);
+      promos.splice(i, 1);
+      return Promise.resolve('deleted' as const);
+    },
   };
 
   return {

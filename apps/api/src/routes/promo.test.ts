@@ -172,4 +172,97 @@ describe('codes promo', () => {
     });
     expect(bad.status).toBe(400);
   });
+
+  it('back-office : modifier tout d’un code inutilisé, puis le supprimer (lot 27)', async () => {
+    const s = setup();
+    const headers = { ...json, Authorization: `Bearer ${await sessionToken('gerant@bella.test')}` };
+    const id = '11111111-0000-4000-8000-000000000001';
+    const edit = await s.app.request(`/v1/admin/promos/${id}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        kind: 'fixed',
+        value: 500,
+        minSubtotalCents: 2000,
+        startsAt: null,
+        endsAt: '2026-12-31T22:59:59.000Z',
+        maxUses: 10,
+      }),
+    });
+    expect(edit.status).toBe(204);
+    expect(s.admin.audit.at(-1)).toMatchObject({ action: 'promo.update', target: 'BIENVENUE' });
+    const list = adminPromosSchema.parse(
+      await (await s.app.request('/v1/admin/promos', { headers })).json(),
+    );
+    expect(list.promos.find((p) => p.id === id)).toMatchObject({
+      code: 'BIENVENUE',
+      kind: 'fixed',
+      value: 500,
+      minSubtotalCents: 2000,
+      maxUses: 10,
+    });
+    const del = await s.app.request(`/v1/admin/promos/${id}`, { method: 'DELETE', headers });
+    expect(del.status).toBe(204);
+    expect(s.admin.audit.at(-1)).toMatchObject({ action: 'promo.delete', target: 'BIENVENUE' });
+    expect(await codes(await quote(s, 'BIENVENUE'))).toEqual(['promo_invalid']);
+  });
+
+  it('back-office : un code utilisé garde sa remise et ne se supprime pas (lot 27)', async () => {
+    const s = setup();
+    const headers = { ...json, Authorization: `Bearer ${await sessionToken('gerant@bella.test')}` };
+    expect((await place(s, 'cle-promo-00000010', 'BIENVENUE')).status).toBe(201);
+    const id = '11111111-0000-4000-8000-000000000001';
+    const put = (body: Record<string, unknown>) =>
+      s.app.request(`/v1/admin/promos/${id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({
+          kind: 'percent',
+          value: 10,
+          minSubtotalCents: 1500,
+          startsAt: null,
+          endsAt: null,
+          maxUses: 2,
+          ...body,
+        }),
+      });
+    expect((await put({ value: 50 })).status).toBe(409);
+    expect((await put({ maxUses: 0 })).status).toBe(400);
+    // Deux utilisations : plafond à 1 refusé ; dates, minimum et plafond suffisant acceptés.
+    expect((await place(s, 'cle-promo-00000011', 'BIENVENUE', 'paul@example.fr')).status).toBe(201);
+    expect((await put({ maxUses: 1 })).status).toBe(409);
+    expect(
+      (await put({ minSubtotalCents: 0, maxUses: 5, endsAt: '2027-01-01T00:00:00.000Z' })).status,
+    ).toBe(204);
+    const del = await s.app.request(`/v1/admin/promos/${id}`, { method: 'DELETE', headers });
+    expect(del.status).toBe(409);
+    // Un équipier n'a pas accès aux codes promo ; une autre enseigne ne voit pas ce code.
+    const staff = { ...json, Authorization: `Bearer ${await sessionToken('equipe@bella.test')}` };
+    expect(
+      (await s.app.request(`/v1/admin/promos/${id}`, { method: 'DELETE', headers: staff })).status,
+    ).toBe(403);
+    const green = {
+      ...json,
+      Authorization: `Bearer ${await sessionToken('gerant@greenbowl.test')}`,
+    };
+    expect(
+      (await s.app.request(`/v1/admin/promos/${id}`, { method: 'DELETE', headers: green })).status,
+    ).toBe(404);
+    expect(
+      (
+        await s.app.request(`/v1/admin/promos/${id}`, {
+          method: 'PUT',
+          headers: green,
+          body: JSON.stringify({
+            kind: 'percent',
+            value: 5,
+            minSubtotalCents: 0,
+            startsAt: null,
+            endsAt: null,
+            maxUses: null,
+          }),
+        })
+      ).status,
+    ).toBe(404);
+  });
 });

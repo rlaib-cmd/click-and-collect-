@@ -50,6 +50,32 @@ export function validatePromoDefinition(p: PromoCode): string | null {
 }
 
 /**
+ * Modification d'un code au back-office (lot 27) : le code lui-même ne change jamais (les clients
+ * l'ont reçu). Tant qu'il n'a servi à aucune commande, tout le reste se modifie. Une fois utilisé,
+ * le type et la valeur de la remise sont figés (les commandes passées l'ont appliquée telle quelle,
+ * un client doit retrouver la même remise) ; les dates, le minimum et le nombre maximal
+ * d'utilisations restent modifiables, ce dernier jamais sous le nombre d'utilisations déjà faites.
+ * Refus : un champ de `validatePromoDefinition`, `used_value` ou `max_uses_below_uses`.
+ */
+export function promoEditProblem(
+  current: PromoCode & { readonly uses: number },
+  next: PromoCode,
+): string | null {
+  const invalid = validatePromoDefinition(next);
+  if (invalid) return invalid;
+  if (next.code !== current.code) return 'code';
+  if (current.uses > 0 && (next.kind !== current.kind || next.value !== current.value))
+    return 'used_value';
+  if (next.maxUses !== null && next.maxUses < current.uses) return 'max_uses_below_uses';
+  return null;
+}
+
+/** Un code se supprime seulement s'il n'a jamais servi ; sinon on le désactive (lot 27). */
+export function canDeletePromo(uses: number): boolean {
+  return uses === 0;
+}
+
+/**
  * Applique un code promo aux totaux (après la récompense fidélité) :
  * - pourcentage du sous-total des articles moins la récompense et les remises articles des
  *   promotions de catalogue (lot 24), arrondi à l'inférieur ;

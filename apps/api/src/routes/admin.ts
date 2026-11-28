@@ -15,6 +15,8 @@ import {
   normalizePromoCode,
   roleNeedsRestaurant,
   validatePromoDefinition,
+  promoEditProblem,
+  canDeletePromo,
   type RestaurantField,
 } from '@splash360/core';
 import {
@@ -38,6 +40,7 @@ import {
   rewardCategoriesSchema,
   menuOverrideSchema,
   promoInputSchema,
+  promoUpdateSchema,
   type AdminPromoDto,
   refundRequestSchema,
   settingsSchema,
@@ -1255,6 +1258,70 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     if (!(await deps.promos.setPromoActive(tenantId(c), c.req.param('id'), input.active)))
       return apiError(c, 'not_found', 'Code promo inconnu');
     await audit(c, input.active ? 'promo.enable' : 'promo.disable', c.req.param('id'));
+    return c.body(null, 204);
+  });
+
+  // Modification d'un code (lot 27, ADR 0033) : remise figée dès qu'il a servi.
+  app.put('/promos/:id', async (c) => {
+    const denied = allow(c, 'promos');
+    if (denied) return denied;
+    if (!deps.promos) return apiError(c, 'not_found', 'Codes promo indisponibles');
+    const input = await body(c, promoUpdateSchema);
+    if (!input) return apiError(c, 'invalid_request', 'Code promo invalide');
+    const id = c.req.param('id');
+    const current = (await deps.promos.listPromos(tenantId(c))).find((p) => p.id === id);
+    if (!current) return apiError(c, 'not_found', 'Code promo inconnu');
+    const next = {
+      code: current.code,
+      kind: input.kind,
+      value: input.value,
+      minSubtotalCents: input.minSubtotalCents,
+      startsAt: input.startsAt ? new Date(input.startsAt) : null,
+      endsAt: input.endsAt ? new Date(input.endsAt) : null,
+      maxUses: input.maxUses,
+      active: current.active,
+    };
+    const problem = promoEditProblem(current, next);
+    if (problem === 'used_value')
+      return apiError(c, 'conflict', 'Code déjà utilisé : la remise ne se modifie plus');
+    if (problem === 'max_uses_below_uses')
+      return apiError(
+        c,
+        'conflict',
+        'Le plafond ne peut pas passer sous les utilisations déjà faites',
+      );
+    if (problem) return apiError(c, 'invalid_request', `Code promo invalide (${problem})`);
+    const { code: _code, active: _active, ...fields } = next;
+    const result = await deps.promos.updatePromo(tenantId(c), id, fields);
+    if (result === 'not_found') return apiError(c, 'not_found', 'Code promo inconnu');
+    if (result === 'used')
+      return apiError(c, 'conflict', 'Code utilisé entre-temps : la remise ne se modifie plus');
+    await audit(c, 'promo.update', current.code, {
+      kind: next.kind,
+      value: next.value,
+      minSubtotalCents: next.minSubtotalCents,
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
+      maxUses: next.maxUses,
+    });
+    return c.body(null, 204);
+  });
+
+  // Suppression : seulement un code jamais utilisé (sinon on le désactive).
+  app.delete('/promos/:id', async (c) => {
+    const denied = allow(c, 'promos');
+    if (denied) return denied;
+    if (!deps.promos) return apiError(c, 'not_found', 'Codes promo indisponibles');
+    const id = c.req.param('id');
+    const current = (await deps.promos.listPromos(tenantId(c))).find((p) => p.id === id);
+    if (!current) return apiError(c, 'not_found', 'Code promo inconnu');
+    if (!canDeletePromo(current.uses))
+      return apiError(c, 'conflict', 'Code déjà utilisé : désactivez-le plutôt');
+    const result = await deps.promos.deletePromo(tenantId(c), id);
+    if (result === 'not_found') return apiError(c, 'not_found', 'Code promo inconnu');
+    if (result === 'used')
+      return apiError(c, 'conflict', 'Code déjà utilisé : désactivez-le plutôt');
+    await audit(c, 'promo.delete', current.code);
     return c.body(null, 204);
   });
 

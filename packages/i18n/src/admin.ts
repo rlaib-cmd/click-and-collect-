@@ -897,6 +897,13 @@ export const adminFr = {
     deactivate: 'Désactiver',
     empty: 'Aucun code promo pour le moment.',
     hint: 'Un client utilise chaque code une seule fois. La remise s’applique aux articles, après la récompense fidélité.',
+    edit: 'Modifier',
+    editTitle: (code: string) => `Modifier le code ${code}`,
+    lockedHint:
+      'Ce code a déjà servi : sa remise ne se modifie plus. Dates, minimum et utilisations max. restent modifiables (jamais sous les utilisations déjà faites).',
+    delete: 'Supprimer',
+    confirmDelete: (code: string) =>
+      `Supprimer définitivement le code ${code} ? Il n’a encore servi à aucune commande.`,
   },
   proximity: {
     intro:

@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { createPostgresAdminStore } from './admin';
 import { createSql } from './client';
+import { createPostgresPromoStore } from './promos';
 import { createPostgresRestaurantStore } from './restaurants';
 import { createPostgresTenantStore } from './tenants';
 
@@ -151,6 +152,56 @@ describe.skipIf(!url)('RestaurantStore Postgres : fiches (lot 27)', () => {
     ]);
     await admin.setMenuOverride(TENANT, resto.id, { ...item, hidden: true, position: null });
     expect((await admin.listMenuOverrides(TENANT, resto.id))[0]?.position).toBeNull();
+  });
+
+  it('codes promo : modification atomique et suppression d’un code jamais utilisé', async () => {
+    const promos = createPostgresPromoStore(sql);
+    await sql`insert into public.tenants (id, name, subdomain, splash360_id)
+              values (${TENANT}, 'Lot 27', 'essai-lot27', 'S360-LOT27') on conflict do nothing`;
+    const promo = {
+      code: 'LOT27',
+      kind: 'percent' as const,
+      value: 10,
+      minSubtotalCents: 0,
+      startsAt: null,
+      endsAt: null,
+      maxUses: 5,
+      active: true,
+    };
+    const created = await promos.createPromo(TENANT, promo);
+    if (created === 'conflict') throw new Error('conflit inattendu');
+    const { code: _c, active: _a, ...fields } = promo;
+    expect(await promos.updatePromo(OTHER, created.id, fields)).toBe('not_found');
+    expect(await promos.updatePromo(TENANT, created.id, { ...fields, value: 20 })).toBe('ok');
+    const resto = await store.create(TENANT, { ...input, splash360Id: 'S360-R-LOT27-5' });
+    if (resto === 'conflict') throw new Error('conflit inattendu');
+    const [customer] = await sql<{ id: string }[]>`
+      insert into public.customers (tenant_id, name, email, phone)
+      values (${TENANT}, 'Client promo', 'promo.lot27@example.fr', '0600002727') returning id`;
+    const [order] = await sql<{ id: string }[]>`
+      insert into public.orders (tenant_id, restaurant_id, customer_id, number, mode, status,
+        estimated_at, subtotal_cents, delivery_fee_cents, service_fee_cents, total_cents, idempotency_key)
+      values (${TENANT}, ${resto.id}, ${customer?.id ?? null}, 2799, 'pickup', 'paid', now(),
+        1000, 0, 0, 1000, 'lot27-promo-1') returning id`;
+    await sql`insert into public.promo_redemptions (tenant_id, promo_code_id, order_id, contact_key)
+              values (${TENANT}, ${created.id}, ${order?.id ?? null}, 'promo.lot27@example.fr')`;
+    // Utilisé : remise figée, plafond jamais sous les utilisations ; dates et minimum modifiables.
+    expect(await promos.updatePromo(TENANT, created.id, { ...fields, value: 30 })).toBe('used');
+    expect(
+      await promos.updatePromo(TENANT, created.id, { ...fields, value: 20, maxUses: null }),
+    ).toBe('ok');
+    expect(
+      await promos.updatePromo(TENANT, created.id, { ...fields, value: 20, minSubtotalCents: 900 }),
+    ).toBe('ok');
+    expect(await promos.deletePromo(TENANT, created.id)).toBe('used');
+    const unused = await promos.createPromo(TENANT, { ...promo, code: 'LOT27-BIS' });
+    if (unused === 'conflict') throw new Error('conflit inattendu');
+    expect(await promos.deletePromo(OTHER, unused.id)).toBe('not_found');
+    expect(await promos.deletePromo(TENANT, unused.id)).toBe('deleted');
+    const left = await promos.listPromos(TENANT);
+    expect(left.map((p) => [p.code, p.value, p.minSubtotalCents, p.uses])).toEqual([
+      ['LOT27', 20, 900, 1],
+    ]);
   });
 
   it('historique des commandes : recherche, période, pages, sans autre enseigne', async () => {
