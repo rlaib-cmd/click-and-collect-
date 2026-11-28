@@ -31,6 +31,13 @@ export default function AccountScreen() {
             hint: messages.profile.menuHint,
             href: '/mes-informations' as const,
           },
+          // Offres par SMS et e-mail, documents acceptés (RGPD, ADR 0032).
+          {
+            icon: 'lock' as const,
+            title: messages.consents.menuTitle,
+            hint: messages.consents.menuHint,
+            href: '/mes-preferences' as const,
+          },
           // Bons plans à proximité (lot 22) : application iOS et Android seulement.
           ...(proximitySupported
             ? [

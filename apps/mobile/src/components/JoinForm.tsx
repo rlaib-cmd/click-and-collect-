@@ -1,13 +1,14 @@
 import { loyaltyJoinRequestSchema } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiRequestError } from '@/api/client';
+import { NO_CHOICES, signupConsentPayload } from '@/loyalty/consents';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { useTenant } from '@/tenant/TenantProvider';
 import { titleStyle } from './brand';
 import { OtpLogin } from './OtpLogin';
+import { SignupConsents } from './SignupConsents';
 import { PrimaryButton } from './ui';
 
 const t = messages.loyalty;
@@ -34,7 +35,7 @@ function LegacyJoinForm({ onBack }: { onBack?: (() => void) | undefined }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [terms, setTerms] = useState(false);
+  const [choices, setChoices] = useState(NO_CHOICES);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!program?.enabled) return null;
@@ -43,7 +44,7 @@ function LegacyJoinForm({ onBack }: { onBack?: (() => void) | undefined }) {
     name,
     email: email.trim(),
     phone: phone.trim() || null,
-    acceptedTerms: terms,
+    ...(signupConsentPayload(choices) ?? { acceptedTerms: false }),
   });
   const loginOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
 
@@ -123,15 +124,7 @@ function LegacyJoinForm({ onBack }: { onBack?: (() => void) | undefined }) {
             keyboardType="phone-pad"
             style={input}
           />
-          <View style={styles.toggle}>
-            <Switch value={terms} onValueChange={setTerms} accessibilityLabel={t.terms} />
-            <Text style={{ color: palette.text, flex: 1 }}>{t.terms}</Text>
-          </View>
-          <Pressable accessibilityRole="link" onPress={() => router.push('/legal')}>
-            <Text style={{ color: palette.accent, textDecorationLine: 'underline' }}>
-              {t.legal}
-            </Text>
-          </Pressable>
+          <SignupConsents value={choices} onChange={setChoices} />
         </>
       ) : null}
       {error ? (
@@ -176,6 +169,5 @@ const styles = StyleSheet.create({
   form: { gap: 12, alignSelf: 'stretch' },
   title: { fontSize: 26, fontWeight: '800', textAlign: 'center' },
   input: { borderWidth: 1, paddingHorizontal: 14, minHeight: 48, fontSize: 16 },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   switch: { minHeight: 44, justifyContent: 'center' },
 });

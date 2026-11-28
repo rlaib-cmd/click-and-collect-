@@ -16,7 +16,8 @@ export type IconName =
   | 'help'
   | 'logout'
   | 'chevron'
-  | 'store';
+  | 'store'
+  | 'check';
 
 export function Icon({ name, color, size = 24 }: { name: IconName; color: string; size?: number }) {
   const common = { stroke: color, strokeWidth: 2, fill: 'none' } as const;
@@ -42,6 +43,9 @@ export function Icon({ name, color, size = 24 }: { name: IconName; color: string
           <Rect x={3} y={14} width={7} height={7} {...common} />
           <Path d="M14 14h3v3h-3zM20 14v7M14 20h3" {...common} />
         </>
+      ) : null}
+      {name === 'check' ? (
+        <Path d="M5 12.5l4.5 4.5L19 7.5" {...common} strokeLinecap="round" strokeLinejoin="round" />
       ) : null}
       {name === 'store' ? (
         <>
