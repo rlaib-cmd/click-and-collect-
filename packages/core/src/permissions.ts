@@ -101,3 +101,34 @@ export function canAssignRole(actor: StaffRole, target: TenantRole): boolean {
 export function roleNeedsRestaurant(role: TenantRole): boolean {
   return role === 'staff';
 }
+
+/** Champs d'un restaurant modifiables au back-office (lot 27, ADR 0033). */
+export type RestaurantField =
+  | 'name'
+  | 'addressLine'
+  | 'postalCode'
+  | 'city'
+  | 'latitude'
+  | 'longitude'
+  | 'splash360Id'
+  | 'status';
+
+/** Ce que l'enseigne règle elle-même : nom, adresse et position GPS. */
+const TENANT_RESTAURANT_FIELDS: ReadonlySet<RestaurantField> = new Set<RestaurantField>([
+  'name',
+  'addressLine',
+  'postalCode',
+  'city',
+  'latitude',
+  'longitude',
+]);
+
+/**
+ * Splash360 règle tout (identifiant Splash360, fermeture et réouverture comprises) ; l'enseigne
+ * (droit `restaurants.settings`) seulement le nom, l'adresse et la position. L'identifiant
+ * Splash360 relie le restaurant à sa carte et à sa caisse : jamais modifié par l'enseigne.
+ */
+export function canEditRestaurantField(role: StaffRole, field: RestaurantField): boolean {
+  if (can(role, 'platform')) return true;
+  return can(role, 'restaurants.settings') && TENANT_RESTAURANT_FIELDS.has(field);
+}

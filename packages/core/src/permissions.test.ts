@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   can,
   canAssignRole,
+  canEditRestaurantField,
   isRestaurantScoped,
   PERMISSIONS,
   roleNeedsRestaurant,
@@ -60,5 +61,34 @@ describe('droits du back-office', () => {
     expect(roleNeedsRestaurant('staff')).toBe(true);
     expect(roleNeedsRestaurant('manager')).toBe(false);
     expect(roleNeedsRestaurant('tenant_admin')).toBe(false);
+  });
+});
+
+describe('modification d’un restaurant (lot 27)', () => {
+  const ownerFields = [
+    'name',
+    'addressLine',
+    'postalCode',
+    'city',
+    'latitude',
+    'longitude',
+  ] as const;
+
+  it('Splash360 modifie tout, identifiant Splash360 et fermeture compris', () => {
+    for (const f of [...ownerFields, 'splash360Id', 'status'] as const)
+      expect(canEditRestaurantField('super_admin', f)).toBe(true);
+  });
+
+  it('l’enseigne modifie le nom, l’adresse et la position, jamais l’identifiant ni le statut', () => {
+    for (const role of ['tenant_admin', 'manager'] as const) {
+      for (const f of ownerFields) expect(canEditRestaurantField(role, f)).toBe(true);
+      expect(canEditRestaurantField(role, 'splash360Id')).toBe(false);
+      expect(canEditRestaurantField(role, 'status')).toBe(false);
+    }
+  });
+
+  it('l’équipier ne modifie rien', () => {
+    for (const f of [...ownerFields, 'splash360Id', 'status'] as const)
+      expect(canEditRestaurantField('staff', f)).toBe(false);
   });
 });

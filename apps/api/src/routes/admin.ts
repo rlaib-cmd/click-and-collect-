@@ -3,17 +3,23 @@ import { MenuUnavailableError, type MenuCache } from '@splash360/api-menu';
 import {
   can,
   canAssignRole,
+  canEditRestaurantField,
   consentState,
   menuForMode,
   normalizePromoCode,
   roleNeedsRestaurant,
   validatePromoDefinition,
+  type RestaurantField,
 } from '@splash360/core';
 import {
   ambassadorSettingsSchema,
   type AmbassadorSettingsDto,
   createTenantSchema,
+  type GeocodeResults,
   inviteSchema,
+  restaurantCreateSchema,
+  restaurantUpdateSchema,
+  type AdminRestaurant,
   legalSchema,
   pointsAdjustSchema,
   rewardCategoriesSchema,
@@ -52,6 +58,7 @@ import type {
   OrderReader,
   ProximityStore,
   PaymentStore,
+  Restaurant,
   RestaurantStore,
   Splash360WebhookStore,
   TenantStore,
@@ -69,6 +76,7 @@ import {
 } from '../admin/auth';
 import type { AuthInviter } from '../admin/invite';
 import { apiError } from '../errors';
+import type { GeoProvider } from '../geo';
 import {
   confirmAmbassadorEntry,
   markMentionReceived,
@@ -140,6 +148,8 @@ export interface AdminRoutesDeps extends NotifyDeps {
   readonly splash360Webhooks?: Splash360WebhookStore | undefined;
   /** Secrets de signature des webhooks posés sur le serveur. */
   readonly splash360WebhooksConfigured?: boolean | undefined;
+  /** Géocodeur (Base Adresse Nationale) : position d'un restaurant depuis son adresse (lot 27). */
+  readonly geo?: GeoProvider | undefined;
   readonly now?: (() => Date) | undefined;
 }
 
@@ -326,28 +336,123 @@ export function adminRoutes(deps: AdminRoutesDeps) {
   });
 
   // ——— Restaurants ———
+  const toAdminRestaurant = (
+    r: Restaurant,
+    stock: Record<string, { unavailable: number; deliveryPrices: number }>,
+  ): AdminRestaurant => ({
+    id: r.id,
+    name: r.name,
+    city: r.city,
+    status: r.status,
+    stripeAccountId: r.stripeAccountId,
+    stripeChargesEnabled: r.stripeChargesEnabled,
+    splash360Live: r.splash360Live,
+    splash360StationId: r.splash360StationId ?? null,
+    stock: stock[r.id] ?? { unavailable: 0, deliveryPrices: 0 },
+    addressLine: r.addressLine,
+    postalCode: r.postalCode,
+    latitude: r.latitude,
+    longitude: r.longitude,
+    splash360Id: r.splash360Id,
+  });
+
+  // `?all=1` (page Restaurants, lot 27) : les restaurants fermés aussi.
   app.get('/restaurants', async (c) => {
     const denied = allow(c, 'orders');
     if (denied) return denied;
     const scope = restaurantScope(ctx(c));
-    const list = (await deps.restaurants.listByTenant(tenantId(c))).filter(
+    const includeClosed =
+      c.req.query('all') === '1' && can(ctx(c).staff.role, 'restaurants.settings');
+    const list = (await deps.restaurants.listByTenant(tenantId(c), { includeClosed })).filter(
       (r) => !scope || r.id === scope,
     );
     const stock = (await deps.splash360Webhooks?.countOverrides(tenantId(c))) ?? {};
     return c.json({
-      restaurants: list.map((r) => ({
-        id: r.id,
-        name: r.name,
-        city: r.city,
-        status: r.status,
-        stripeAccountId: r.stripeAccountId,
-        stripeChargesEnabled: r.stripeChargesEnabled,
-        splash360Live: r.splash360Live,
-        splash360StationId: r.splash360StationId ?? null,
-        stock: stock[r.id] ?? { unavailable: 0, deliveryPrices: 0 },
-      })),
+      restaurants: list.map((r) => toAdminRestaurant(r, stock)),
       splash360Configured: Boolean(deps.splash360),
     });
+  });
+
+  // Création d'un restaurant (lot 27, ADR 0033) : Splash360 seulement (identifiant Splash360).
+  app.post('/restaurants', async (c) => {
+    const denied = allow(c, 'platform');
+    if (denied) return denied;
+    const parsed = restaurantCreateSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success)
+      return apiError(c, 'invalid_request', parsed.error.issues[0]?.message ?? 'Fiche invalide');
+    const created = await deps.restaurants.create(tenantId(c), parsed.data);
+    if (created === 'conflict')
+      return apiError(c, 'conflict', 'Cet identifiant Splash360 est déjà utilisé dans l’enseigne');
+    await audit(c, 'restaurant.create', created.id, { ...parsed.data });
+    return c.json(toAdminRestaurant(created, {}), 201);
+  });
+
+  // Modification de la fiche : l'enseigne règle nom, adresse et position ; Splash360 tout.
+  app.patch('/restaurants/:id', async (c) => {
+    const denied = allow(c, 'restaurants.settings');
+    if (denied) return denied;
+    const parsed = restaurantUpdateSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success)
+      return apiError(c, 'invalid_request', parsed.error.issues[0]?.message ?? 'Fiche invalide');
+    const patch = parsed.data;
+    const role = ctx(c).staff.role;
+    const fields = (Object.keys(patch) as RestaurantField[]).filter((k) => patch[k] !== undefined);
+    if (fields.some((f) => !canEditRestaurantField(role, f)))
+      return apiError(c, 'forbidden', 'Identifiant Splash360 et fermeture : réservés à Splash360');
+    const before = await restaurantFor(c, c.req.param('id'));
+    if (!before) return apiError(c, 'not_found', 'Restaurant inconnu');
+    const after = await deps.restaurants.update(tenantId(c), before.id, patch);
+    if (after === 'not_found') return apiError(c, 'not_found', 'Restaurant inconnu');
+    if (after === 'conflict')
+      return apiError(c, 'conflict', 'Cet identifiant Splash360 est déjà utilisé dans l’enseigne');
+    // La carte d'un autre identifiant Splash360 n'est plus celle en cache.
+    if (patch.splash360Id !== undefined && patch.splash360Id !== before.splash360Id)
+      deps.menus.invalidate(before.id);
+    const changes = Object.fromEntries(
+      fields
+        .filter((f) => before[f] !== after[f])
+        .map((f) => [f, { from: before[f] ?? null, to: after[f] ?? null }]),
+    );
+    const action =
+      patch.status === 'closed' && before.status !== 'closed'
+        ? 'restaurant.close'
+        : before.status === 'closed' && patch.status !== undefined && patch.status !== 'closed'
+          ? 'restaurant.reopen'
+          : 'restaurant.update';
+    await audit(c, action, before.id, { changes });
+    const stock = (await deps.splash360Webhooks?.countOverrides(tenantId(c))) ?? {};
+    return c.json(toAdminRestaurant(after, stock));
+  });
+
+  // Suppression : seulement sans commande (sinon on le ferme), comme pour une enseigne.
+  app.delete('/restaurants/:id', async (c) => {
+    const denied = allow(c, 'platform');
+    if (denied) return denied;
+    const id = c.req.param('id');
+    const result = await deps.restaurants.remove(tenantId(c), id);
+    if (result === 'not_found') return apiError(c, 'not_found', 'Restaurant inconnu');
+    if (result === 'has_orders')
+      return apiError(c, 'conflict', 'Ce restaurant a des commandes : fermez-le plutôt');
+    deps.menus.invalidate(id);
+    await audit(c, 'restaurant.delete', id);
+    return c.body(null, 204);
+  });
+
+  // Position d'un restaurant depuis son adresse (Base Adresse Nationale, côté serveur).
+  app.get('/geocode', async (c) => {
+    const denied = allow(c, 'restaurants.settings');
+    if (denied) return denied;
+    const q = c.req.query('q')?.trim().slice(0, 200) ?? '';
+    if (q.length < 3) return apiError(c, 'invalid_request', 'Adresse trop courte');
+    if (!deps.geo) return apiError(c, 'not_found', 'Géocodeur indisponible');
+    try {
+      const exact = await deps.geo.search(q, 'address');
+      const results = exact.length > 0 ? exact : await deps.geo.search(q, 'place');
+      const body: GeocodeResults = { results };
+      return c.json(body);
+    } catch {
+      return apiError(c, 'internal_error', 'Géocodeur momentanément indisponible');
+    }
   });
 
   // ——— Caisse et carte Splash360 (lot 14, ADR 0018) ———

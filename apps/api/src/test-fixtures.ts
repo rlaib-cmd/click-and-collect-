@@ -226,7 +226,9 @@ export function testSetup(overrides: Partial<AppDeps> = {}) {
       [BELLA_ID]: { enabled: true, instagramHandle: 'pizzeriabella', bonusPoints: 50 },
     }),
     verifier: createSupabaseVerifier({ secret: JWT_SECRET }),
-    restaurants: createMemoryRestaurantStore(restaurants),
+    restaurants: createMemoryRestaurantStore(restaurants, (id) =>
+      backend.orders.some((o) => o.restaurantId === id),
+    ),
     menus: createMenuCache(createDemoMenuProvider(), { ttlMs: 60_000, maxStaleMs: 0 }),
     ordering: backend.ordering,
     payments: backend.payments,

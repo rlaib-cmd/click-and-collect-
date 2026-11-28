@@ -431,6 +431,7 @@ export function createApp(input: AppDeps) {
       splash360: deps.splash360 ?? null,
       splash360Webhooks: deps.splash360Webhooks,
       splash360WebhooksConfigured: (deps.splash360WebhookKeys?.length ?? 0) > 0,
+      geo: deps.geo,
       now: deps.now,
     }),
   );

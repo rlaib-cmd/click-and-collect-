@@ -44,7 +44,75 @@ export const adminRestaurantSchema = z.object({
   stock: z
     .object({ unavailable: z.number().int(), deliveryPrices: z.number().int() })
     .default({ unavailable: 0, deliveryPrices: 0 }),
+  /** Fiche du restaurant (lot 27) : adresse, position GPS, identifiant Splash360. */
+  addressLine: z.string().default(''),
+  postalCode: z.string().default(''),
+  latitude: z.number().nullable().default(null),
+  longitude: z.number().nullable().default(null),
+  splash360Id: z.string().default(''),
 });
+
+/** Champs d'une fiche restaurant (lot 27, ADR 0033). Position : les deux, ou aucune. */
+const restaurantFields = {
+  name: z.string().trim().min(1).max(100),
+  addressLine: z.string().trim().min(1).max(200),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{5}$/),
+  city: z.string().trim().min(1).max(100),
+  latitude: z.number().min(-90).max(90).nullable(),
+  longitude: z.number().min(-180).max(180).nullable(),
+  splash360Id: z.string().trim().min(1).max(100),
+};
+
+const positionComplete = (r: {
+  latitude?: number | null | undefined;
+  longitude?: number | null | undefined;
+}) =>
+  (r.latitude === undefined) === (r.longitude === undefined) &&
+  (r.latitude === null) === (r.longitude === null);
+const POSITION_MESSAGE = 'Latitude et longitude vont ensemble';
+
+/** Création d'un restaurant (super-administrateur). */
+export const restaurantCreateSchema = z
+  .object({ ...restaurantFields, status: z.enum(['active', 'paused']).default('active') })
+  .refine(positionComplete, POSITION_MESSAGE);
+
+/**
+ * Modification d'une fiche : seuls les champs envoyés changent. `status` : `closed` ferme le
+ * restaurant (masqué de l'application), `active` le rouvre (super-administrateur seulement).
+ */
+export const restaurantUpdateSchema = z
+  .object({
+    name: restaurantFields.name.optional(),
+    addressLine: restaurantFields.addressLine.optional(),
+    postalCode: restaurantFields.postalCode.optional(),
+    city: restaurantFields.city.optional(),
+    latitude: restaurantFields.latitude.optional(),
+    longitude: restaurantFields.longitude.optional(),
+    splash360Id: restaurantFields.splash360Id.optional(),
+    status: z.enum(['active', 'paused', 'closed']).optional(),
+  })
+  .refine((u) => Object.values(u).some((v) => v !== undefined), 'Rien à modifier')
+  .refine(positionComplete, POSITION_MESSAGE);
+
+/** Suggestions du géocodeur (Base Adresse Nationale) pour placer un restaurant. */
+export const geocodeResultsSchema = z.object({
+  results: z.array(
+    z.object({
+      label: z.string(),
+      postalCode: z.string(),
+      city: z.string(),
+      latitude: z.number().nullable(),
+      longitude: z.number().nullable(),
+    }),
+  ),
+});
+
+export type RestaurantCreate = z.infer<typeof restaurantCreateSchema>;
+export type RestaurantUpdate = z.infer<typeof restaurantUpdateSchema>;
+export type GeocodeResults = z.infer<typeof geocodeResultsSchema>;
 
 /** Identifiant client de la station Splash360 (dernier segment du chemin des webhooks). */
 export const splash360StationSchema = z.object({

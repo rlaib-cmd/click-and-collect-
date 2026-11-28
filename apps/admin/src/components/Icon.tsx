@@ -20,7 +20,9 @@ export type IconName =
   | 'edit'
   | 'info'
   | 'arrow'
-  | 'logout';
+  | 'logout'
+  | 'clock'
+  | 'document';
 
 const PATHS: Record<IconName, string[]> = {
   home: ['M3 11l9-8 9 8v10h-6v-6H9v6H3z'],
@@ -51,6 +53,8 @@ const PATHS: Record<IconName, string[]> = {
   info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 8h.01M11 12h1v5h1'],
   arrow: ['M5 12h14M13 6l6 6-6 6'],
   logout: ['M9 21H5V3h4', 'M16 17l5-5-5-5M21 12H9'],
+  clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3 2'],
+  document: ['M6 3h9l4 4v14H6z', 'M14 3v5h5M9 13h6M9 17h6'],
 };
 
 export function Icon({

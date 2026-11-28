@@ -201,11 +201,20 @@ dans le dépôt ni par message) :
 **3. Fonction `api`** : déployer la même version que la recette, puis `GET /health` → 200 et, au
 back-office (super-admin) : « Tester Splash360 » et « Tester YouFID » sur l'enseigne.
 
-**4. Données de production** (back-office super-admin) : enseigne Chicken Street (sous-domaine
-`chickenstreet`, thème, logo) ; restaurant « Chicken Street Siège » avec l'identifiant Splash360
-**`1274`** (celui de l'export des ventes ; le 164 donné au départ ne correspond pas) et la caisse
-réelle activée ; compte Stripe connecté **live** du restaurant ; programme ambassadeur (compte
-Instagram, bonus) ; compte super-administrateur du propriétaire.
+**4. Données de production** (back-office super-admin) : enseigne Chicken Street (Console
+Splash360 → « Nouvelle enseigne » : sous-domaine `chickenstreet` ; puis thème et logo au studio) ;
+restaurant « Chicken Street Siège » : « Voir comme le client » sur l'enseigne, page
+**Restaurants** (lot 27) → « Nouveau restaurant » : nom, adresse, code postal, ville,
+identifiant Splash360 **`1274`** (celui de l'export des ventes ; le 164 donné au départ ne
+correspond pas), puis « Trouver la position depuis l'adresse » (Base Adresse Nationale, position
+corrigeable à la main et vérifiable sur la carte) — sans position, pas d'« Autour de moi », ni de
+livraison par rayon, ni de bons plans à proximité. Le restaurant est créé avec des réglages par
+défaut (retrait seul) : compléter ses horaires dans « Horaires et commande ». Ensuite, page
+Paiement : caisse réelle activée et compte Stripe connecté **live** du restaurant ; programme
+ambassadeur (compte Instagram, bonus) ; documents légaux (page « Documents légaux ») ; compte
+super-administrateur du propriétaire. La même page Restaurants ferme, rouvre ou supprime (sans
+commande seulement) un restaurant ; le propriétaire de l'enseigne y corrige nom, adresse et
+position, jamais l'identifiant Splash360.
 
 **5. Applications** : export web de production pointé vers l'API de production
 (`EXPO_PUBLIC_API_URL`), domaine et `STRIPE_PAYMENT_DOMAINS` ; back-office de production
