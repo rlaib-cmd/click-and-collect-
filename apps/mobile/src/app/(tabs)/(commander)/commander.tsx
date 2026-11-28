@@ -1,22 +1,35 @@
 import { messages } from '@splash360/i18n';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAvailability, useDeliveryCheck, useRestaurants } from '@/api/hooks';
-import type { OrderSetup } from '@/cart/cart';
+import type { OrderMode, OrderSetup } from '@/cart/cart';
 import { useCart } from '@/cart/CartProvider';
+import { Chip } from '@/components/Chip';
+import { RestaurantFinder } from '@/components/RestaurantFinder';
 import { SetupForm } from '@/components/SetupForm';
-import { CheckerBand, titleStyle } from '@/components/brand';
-import { TenantLogo } from '@/components/TenantLogo';
-import { ErrorState, Loading, PrimaryButton } from '@/components/ui';
+import {
+  ErrorState,
+  Loading,
+  PrimaryButton,
+  ScreenTitle,
+  pageBackground,
+  space,
+  strongText,
+} from '@/components/ui';
 import { TAB_BAR_CLEARANCE } from '@/components/layout';
 import { useTenant } from '@/tenant/TenantProvider';
 
-/** Commander : restaurant, mode, adresse, jour et heure, puis la carte. */
-export default function HomeScreen() {
-  const { config, palette, style, radii } = useTenant();
-  const brandHeader = style.header === 'brand';
+const f = messages.finder;
+const MODES: readonly OrderMode[] = ['pickup', 'delivery'];
+
+/**
+ * « Où veux-tu commander ? » : mode (à emporter, livraison), restaurant (autour de moi, adresse ou
+ * ville, ou la liste), puis jour et heure, et la carte.
+ */
+export default function OrderSetupScreen() {
+  const { palette, style } = useTenant();
   const { cart, dispatch } = useCart();
   const insets = useSafeAreaInsets();
   const restaurants = useRestaurants();
@@ -26,16 +39,20 @@ export default function HomeScreen() {
     (list.length === 1 ? (list[0]?.id ?? null) : null);
   const availability = useAvailability(restaurantId);
   const setup = cart.setup;
+  // Mode choisi avant le restaurant : appliqué dès qu'un restaurant est choisi.
+  const [mode, setMode] = useState<OrderMode>(setup.mode);
   const check = useDeliveryCheck(setup.mode === 'delivery' ? restaurantId : null, setup.address);
   const [planning, setPlanning] = useState(setup.time.kind === 'scheduled');
   // Mode choisi depuis l'accueil (« À emporter » ou « Livraison »).
   const params = useLocalSearchParams<{ mode?: string }>();
   useEffect(() => {
-    if (restaurantId && (params.mode === 'pickup' || params.mode === 'delivery')) {
-      dispatch({ type: 'setup', restaurantId, setup: { mode: params.mode } });
+    if (params.mode === 'pickup' || params.mode === 'delivery') {
+      setMode(params.mode);
+      if (restaurantId) dispatch({ type: 'setup', restaurantId, setup: { mode: params.mode } });
       router.setParams({ mode: undefined });
     }
   }, [params.mode, restaurantId, dispatch]);
+  useEffect(() => setMode(setup.mode), [setup.mode]);
 
   const update = useCallback(
     (patch: Partial<OrderSetup>) => {
@@ -61,78 +78,40 @@ export default function HomeScreen() {
     setup.mode === 'pickup' || (setup.address !== null && check.data?.deliverable === true);
   const ready = Boolean(restaurantId && a && !a.paused && timeReady && addressReady);
 
+  const chooseMode = (m: OrderMode) => {
+    setMode(m);
+    if (restaurantId) dispatch({ type: 'setup', restaurantId, setup: { mode: m } });
+  };
+
   return (
     <ScrollView
-      style={{ backgroundColor: palette.background }}
+      style={{ backgroundColor: pageBackground(palette) }}
       contentContainerStyle={[
         styles.container,
-        { paddingTop: brandHeader ? 0 : insets.top + 24, paddingBottom: TAB_BAR_CLEARANCE + 24 },
+        { paddingTop: insets.top + space.sm, paddingBottom: TAB_BAR_CLEARANCE + space.xl },
       ]}
+      keyboardShouldPersistTaps="handled"
     >
-      {brandHeader ? (
-        <View style={styles.hero}>
-          <View
-            style={[
-              styles.heroBar,
-              { backgroundColor: palette.primary, paddingTop: insets.top + 28 },
-            ]}
-          >
-            {config.theme.logoUrl ? (
-              <TenantLogo size={72} wide />
-            ) : (
-              <Text
-                style={[styles.title, titleStyle(style), { color: palette.onPrimary }]}
-                accessibilityRole="header"
-              >
-                {config.tenant.name}
-              </Text>
-            )}
-          </View>
-          <CheckerBand />
-        </View>
-      ) : (
-        <View style={styles.brand}>
-          <TenantLogo />
-          <Text
-            style={[styles.title, titleStyle(style), { color: palette.text }]}
-            accessibilityRole="header"
-          >
-            {config.tenant.name}
-          </Text>
-        </View>
-      )}
+      <ScreenTitle compact>{f.title}</ScreenTitle>
 
-      {list.length > 1 ? (
-        <View style={styles.list}>
-          <Text style={[styles.subtitle, titleStyle(style), { color: palette.text }]}>
-            {messages.menu.chooseRestaurant}
-          </Text>
-          {list.map((r) => {
-            const selected = r.id === restaurantId;
-            return (
-              <Pressable
-                key={r.id}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                onPress={() => dispatch({ type: 'setup', restaurantId: r.id, setup: {} })}
-                style={[
-                  styles.restaurant,
-                  {
-                    borderColor: selected ? palette.accent : palette.border,
-                    backgroundColor: palette.surface,
-                    borderRadius: radii.card,
-                  },
-                ]}
-              >
-                <Text style={[styles.restaurantName, { color: palette.text }]}>{r.name}</Text>
-                <Text style={{ color: palette.textMuted }}>
-                  {r.addressLine}, {r.postalCode} {r.city}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
+      <View style={styles.modes} accessibilityRole="radiogroup">
+        {MODES.map((m) => (
+          <View key={m} style={styles.mode}>
+            <Chip
+              label={messages.setup[m]}
+              selected={mode === m}
+              disabled={a !== undefined && !a.modes[m]}
+              onPress={() => chooseMode(m)}
+            />
+          </View>
+        ))}
+      </View>
+
+      <RestaurantFinder
+        restaurants={list}
+        selectedId={restaurantId}
+        onChoose={(id) => dispatch({ type: 'setup', restaurantId: id, setup: { mode } })}
+      />
 
       {restaurantId && availability.isPending ? <Loading /> : null}
       {restaurantId && availability.isError ? (
@@ -142,7 +121,13 @@ export default function HomeScreen() {
         />
       ) : null}
       {restaurantId && a ? (
-        <View style={styles.list}>
+        <View style={styles.section}>
+          <Text
+            style={[styles.subtitle, strongText(style), { color: palette.text }]}
+            accessibilityRole="header"
+          >
+            {f.when}
+          </Text>
           {a.paused ? (
             <Text style={[styles.notice, { color: palette.accent }]} accessibilityRole="alert">
               {messages.setup.paused}
@@ -160,9 +145,11 @@ export default function HomeScreen() {
             onChange={update}
             planning={planning}
             onPlanningChange={setPlanning}
+            showMode={false}
           />
           <PrimaryButton
             label={messages.setup.seeMenu}
+            variant="ink"
             disabled={!ready}
             onPress={() => router.push({ pathname: '/r/[restaurantId]', params: { restaurantId } })}
             style={styles.cta}
@@ -174,16 +161,17 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { alignItems: 'center', gap: 16, paddingHorizontal: 16 },
-  brand: { alignItems: 'center', gap: 8 },
-  // Pleine largeur malgré la marge du contenu.
-  hero: { alignSelf: 'stretch', marginHorizontal: -16 },
-  heroBar: { alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 28 },
-  title: { fontSize: 28, fontWeight: '700', textAlign: 'center' },
-  cta: { marginTop: 8 },
-  list: { alignSelf: 'stretch', gap: 12, maxWidth: 560, width: '100%', marginHorizontal: 'auto' },
-  subtitle: { fontSize: 18, fontWeight: '600' },
-  restaurant: { borderWidth: 1, padding: 16, gap: 4, minHeight: 44 },
-  restaurantName: { fontSize: 17, fontWeight: '600' },
+  container: {
+    paddingHorizontal: space.lg,
+    gap: space.lg,
+    maxWidth: 560,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  modes: { flexDirection: 'row', gap: space.sm },
+  mode: { flex: 1 },
+  section: { gap: space.md },
+  subtitle: { fontSize: 20 },
+  cta: { marginTop: space.sm },
   notice: { fontSize: 15 },
 });

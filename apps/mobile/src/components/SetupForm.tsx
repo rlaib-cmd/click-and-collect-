@@ -18,6 +18,7 @@ export function SetupForm({
   onChange,
   planning,
   onPlanningChange,
+  showMode = true,
 }: {
   restaurantId: string;
   availability: Availability;
@@ -26,6 +27,8 @@ export function SetupForm({
   /** Le client a choisi « Planifier » (créneau pas forcément encore choisi). */
   planning: boolean;
   onPlanningChange: (planning: boolean) => void;
+  /** false : le choix du mode est affiché plus haut (« Où veux-tu commander ? »). */
+  showMode?: boolean;
 }) {
   const { palette } = useTenant();
   const tz = availability.timezone;
@@ -44,7 +47,7 @@ export function SetupForm({
 
   return (
     <View style={styles.form}>
-      {modes.length > 1 ? (
+      {showMode && modes.length > 1 ? (
         <View style={styles.row} accessibilityRole="radiogroup">
           {modes.map((m) => (
             <Chip

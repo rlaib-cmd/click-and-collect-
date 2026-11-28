@@ -355,6 +355,30 @@ export const fr = {
     /** Libellé court de l'onglet ; l'écran garde le titre « Mon compte ». */
     account: 'Compte',
   },
+  /** « Où veux-tu commander ? » : mode, autour de moi, adresse ou ville, liste des restaurants. */
+  finder: {
+    title: 'Où veux-tu commander ?',
+    nearMe: 'Autour de moi',
+    locating: 'Localisation…',
+    searchLabel: 'Chercher une adresse ou une ville',
+    searchPlaceholder: 'Adresse ou ville',
+    noResult: 'Aucune adresse ou ville trouvée.',
+    nearYou: 'Autour de ta position',
+    from: (label: string) => `Autour de ${label}`,
+    clear: 'Effacer',
+    clearLabel: 'Effacer la position',
+    denied:
+      'Localisation refusée. Autorise-la dans les réglages de ton téléphone ou de ton navigateur, ou tape une adresse.',
+    unavailable: 'Position introuvable pour le moment. Tape une adresse ou une ville.',
+    restaurants: 'Restaurants',
+    choose: 'Choisir',
+    chosen: 'Choisi',
+    chooseLabel: (name: string, distance: string | null) =>
+      `Choisir ${name}${distance ? `, ${distance}` : ''}`,
+    open: 'Commande en ligne ouverte',
+    paused: 'Commande en pause',
+    when: 'Quand ?',
+  },
   /** Accueil : en-tête, produit à la une, « Ma dernière commande ». */
   home: {
     order: 'Commander',

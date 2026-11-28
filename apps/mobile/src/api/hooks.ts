@@ -88,14 +88,16 @@ export function useSlots(
   });
 }
 
-export function useAddressSearch(query: string) {
+/** `place` : rue ou ville acceptée (choix du restaurant) ; `address` : numéro et rue (livraison). */
+export function useAddressSearch(query: string, scope: 'address' | 'place' = 'address') {
   const { config } = useTenant();
   const sub = config.tenant.subdomain;
   const q = query.trim();
+  const extra = scope === 'place' ? '&scope=place' : '';
   return useQuery({
-    queryKey: ['geo', sub, q],
+    queryKey: ['geo', sub, scope, q],
     queryFn: () =>
-      apiGet(`/v1/tenants/${sub}/geo/search?q=${encodeURIComponent(q)}`, geoSearchSchema),
+      apiGet(`/v1/tenants/${sub}/geo/search?q=${encodeURIComponent(q)}${extra}`, geoSearchSchema),
     enabled: q.length >= 3,
     staleTime: 5 * 60_000,
     select: (d) => d.results,
