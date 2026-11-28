@@ -178,6 +178,7 @@ fonction `api` qui les utilise) :
 | `20261128000000_splash360_webhooks.sql` | Webhooks Splash360 (lot 23) — **appliquée en production le 26/11** |
 | `20261129000000_catalog_promotions.sql` | Promotions de catalogue (lot 24) — **appliquée en production le 26/11** |
 | `20261130000000_loyalty_member_first_name.sql` | Prénom saisi gardé localement (YouFID, route 12) — **appliquée en production le 27/11** |
+| `20261201000000_loyalty_member_consents.sql` | Consentements RGPD du club (ADR 0032) — **appliquée en production le 29/11** |
 
 **2. Secrets de la fonction `api` en production** (Supabase → Edge Functions → Secrets ; jamais
 dans le dépôt ni par message) :
