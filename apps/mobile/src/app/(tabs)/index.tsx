@@ -59,7 +59,7 @@ export default function HomeScreen() {
       <View
         style={[
           styles.header,
-          { paddingTop: insets.top + space.md, backgroundColor: palette.background },
+          { paddingTop: insets.top + space.xs, backgroundColor: palette.background },
         ]}
       >
         <View style={styles.headerLogo}>
@@ -77,20 +77,6 @@ export default function HomeScreen() {
             </View>
           )}
         </View>
-        {restaurant ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={messages.home.restaurant(restaurant.name)}
-            onPress={() => router.navigate('/commander')}
-            style={styles.restaurant}
-            hitSlop={6}
-          >
-            <Icon name="pin" color={palette.text} size={18} />
-            <Text style={[styles.restaurantName, { color: palette.text }]} numberOfLines={1}>
-              {restaurant.name}
-            </Text>
-          </Pressable>
-        ) : null}
       </View>
 
       <Hero product={hero} />
@@ -251,14 +237,12 @@ const styles = StyleSheet.create({
   page: { paddingBottom: space.xxl },
   header: {
     paddingHorizontal: space.lg,
-    paddingBottom: space.md,
+    paddingBottom: space.sm,
     gap: space.xs,
   },
   headerLogo: { alignItems: 'flex-start' },
   headerName: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   brandName: { fontSize: 24, lineHeight: 30 },
-  restaurant: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
-  restaurantName: { fontSize: 16, fontWeight: '600', flexShrink: 1 },
   hero: {
     paddingHorizontal: space.lg,
     paddingTop: space.lg,

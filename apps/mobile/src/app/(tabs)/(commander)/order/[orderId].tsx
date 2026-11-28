@@ -85,7 +85,7 @@ export default function OrderScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 16, paddingBottom: TAB_BAR_CLEARANCE + 24 },
+          { paddingTop: insets.top + 4, paddingBottom: TAB_BAR_CLEARANCE + 24 },
         ]}
       >
         <ScreenTitle>{messages.orders.current}</ScreenTitle>

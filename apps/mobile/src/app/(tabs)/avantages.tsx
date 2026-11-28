@@ -38,7 +38,7 @@ export default function RewardsScreen() {
       <View
         style={[
           styles.hero,
-          { paddingTop: insets.top + 16 },
+          { paddingTop: insets.top + 4 },
           brand
             ? { backgroundColor: palette.primary }
             : { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border },

@@ -40,7 +40,7 @@ export default function CardScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: member ? pageBackground(palette) : palette.background }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + space.xs }]}
       keyboardShouldPersistTaps="handled"
     >
       {member && welcome ? (

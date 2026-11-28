@@ -97,7 +97,7 @@ export default function AccountScreen() {
       style={{ backgroundColor: pageBackground(palette) }}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + space.lg, paddingBottom: TAB_BAR_CLEARANCE + space.xxl },
+        { paddingTop: insets.top + space.xs, paddingBottom: TAB_BAR_CLEARANCE + space.xxl },
       ]}
       keyboardShouldPersistTaps="handled"
     >
