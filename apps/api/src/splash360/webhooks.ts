@@ -9,6 +9,7 @@ import {
   type WebhookReceiptOutcome,
   type WebhookSummary,
 } from '@splash360/db';
+import type { OperationalStatus } from '@splash360/core';
 import { notifyStatus, type NotifyDeps } from '../notifications/service';
 import type { PaymentGateway } from '../payments/gateway';
 import { refundOrder } from '../payments/service';
@@ -45,6 +46,15 @@ export interface WebhookResult {
   readonly outcome: WebhookReceiptOutcome;
   readonly summary: WebhookSummary;
 }
+
+/** Statuts du KDS → statut de la commande (mêmes transitions que le back-office). */
+const KDS_STATUS: Partial<Record<OrderPayload['status'], OperationalStatus>> = {
+  accepted: 'accepted',
+  preparing: 'preparing',
+  ready: 'ready',
+  out_for_delivery: 'out_for_delivery',
+  picked_up: 'completed',
+};
 
 /** Statuts après paiement en ligne : un remboursement y est possible. */
 const PAID_ONLINE = ['paid', 'accepted', 'preparing', 'ready', 'out_for_delivery', 'completed'];
@@ -139,7 +149,7 @@ async function processOrder(
   const recorded = await deps.operations.recordPosEvent(
     tenantId,
     orderId,
-    payload.status === 'paid' ? 'pos_paid' : 'pos_cancelled',
+    `pos_${payload.status}`,
     {
       reason: payload.reason,
       occurredAt: payload.occurredAt?.toISOString() ?? null,
@@ -150,6 +160,19 @@ async function processOrder(
     outcome,
     summary: { ...summary, effect, firstTime: recorded },
   });
+
+  const kds = KDS_STATUS[payload.status];
+  if (kds) {
+    // Statut du KDS (extension demandée à Splash360) : la commande avance, jamais en arrière.
+    // « Récupérée » ne termine qu'une commande payée en ligne : une commande à payer sur place
+    // se termine à l'encaissement (`paid`), qui acquiert les points du club.
+    if (kds === 'completed' && order.paymentMethod === 'on_site')
+      return result('awaiting_payment', 'ignored');
+    const change = await deps.operations.changeStatus(tenantId, orderId, kds, POS_WEBHOOK_ACTOR);
+    if (!change.ok) return result(change.error, 'ignored');
+    await notifyStatus(deps.notify, tenantId, orderId, kds);
+    return result(kds);
+  }
 
   if (payload.status === 'paid') {
     if (order.paymentMethod !== 'on_site') return result('recorded');

@@ -119,3 +119,11 @@ caisse dans `detail`) est posé une seule fois par commande et statut (rejeu man
 - URL à donner à Splash360 : voir `docs/mise-en-production.md`, section « Webhooks Splash360 ».
 - Questions à Splash360 (`questions-en-attente.md`) : station de Chicken Street Siège (1274),
   heure du changement en caisse dans les corps, effet d'un nouveau catalogue sur les ruptures.
+
+## Complément du 29/11 : statuts du KDS
+
+À la demande du propriétaire, l'URL des commandes accepte aussi `accepted`, `preparing`, `ready`,
+`out_for_delivery` et `picked_up`, extension demandée à Splash360
+(`docs/api-splash360/webhooks-statuts-kds.md`). Mêmes transitions que le back-office (jamais en
+arrière) ; `picked_up` ne termine qu'une commande payée en ligne, l'encaissement (`paid`) restant
+la fin d'une commande à payer sur place.
