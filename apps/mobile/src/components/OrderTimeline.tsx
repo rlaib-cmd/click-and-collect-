@@ -146,7 +146,7 @@ const DOT = 24;
 
 const styles = StyleSheet.create({
   card: { padding: space.lg, gap: space.md },
-  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  head: { gap: 2 },
   title: { fontSize: 18 },
   live: { fontSize: 12 },
   cancelled: { borderRadius: 12, padding: space.md, gap: 2 },

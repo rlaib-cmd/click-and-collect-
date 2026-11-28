@@ -188,7 +188,9 @@ export function RestaurantFinder({
                 </Text>
                 <View style={styles.meta}>
                   {distance ? (
-                    <Text style={[styles.distance, { color: palette.text }]}>{distance}</Text>
+                    <Text style={[styles.distance, { color: palette.text }]} numberOfLines={1}>
+                      {distance}
+                    </Text>
                   ) : null}
                   <View
                     style={[
@@ -196,7 +198,7 @@ export function RestaurantFinder({
                       { backgroundColor: r.status === 'active' ? palette.primary : palette.border },
                     ]}
                   />
-                  <Text style={[styles.status, { color: palette.textMuted }]}>
+                  <Text style={[styles.status, { color: palette.textMuted }]} numberOfLines={1}>
                     {r.status === 'active' ? f.open : f.paused}
                   </Text>
                 </View>
@@ -264,9 +266,9 @@ const styles = StyleSheet.create({
   restaurantText: { flex: 1, gap: 3 },
   name: { fontSize: 17 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  distance: { fontSize: 14, fontWeight: '800', marginRight: 4 },
+  distance: { fontSize: 14, fontWeight: '800', marginRight: 4, flexShrink: 0 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  status: { fontSize: 13 },
+  status: { fontSize: 13, flexShrink: 1 },
   choose: {
     minHeight: 44,
     minWidth: 88,

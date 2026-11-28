@@ -391,9 +391,8 @@ export const fr = {
     chosen: 'Choisi',
     chooseLabel: (name: string, distance: string | null) =>
       `Choisir ${name}${distance ? `, ${distance}` : ''}`,
-    open: 'Commande en ligne ouverte',
-    paused: 'Commande en pause',
-    when: 'Quand ?',
+    open: 'Commandes en ligne',
+    paused: 'Commandes en pause',
   },
   /** Accueil : en-tête, produit à la une, « Ma dernière commande ». */
   home: {

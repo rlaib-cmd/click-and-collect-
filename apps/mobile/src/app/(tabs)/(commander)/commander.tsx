@@ -16,7 +16,6 @@ import {
   ScreenTitle,
   pageBackground,
   space,
-  strongText,
 } from '@/components/ui';
 import { TAB_BAR_CLEARANCE } from '@/components/layout';
 import { useTenant } from '@/tenant/TenantProvider';
@@ -29,7 +28,7 @@ const MODES: readonly OrderMode[] = ['pickup', 'delivery'];
  * ville, ou la liste), puis jour et heure, et la carte.
  */
 export default function OrderSetupScreen() {
-  const { palette, style } = useTenant();
+  const { palette } = useTenant();
   const { cart, dispatch } = useCart();
   const insets = useSafeAreaInsets();
   const restaurants = useRestaurants();
@@ -122,12 +121,6 @@ export default function OrderSetupScreen() {
       ) : null}
       {restaurantId && a ? (
         <View style={styles.section}>
-          <Text
-            style={[styles.subtitle, strongText(style), { color: palette.text }]}
-            accessibilityRole="header"
-          >
-            {f.when}
-          </Text>
           {a.paused ? (
             <Text style={[styles.notice, { color: palette.accent }]} accessibilityRole="alert">
               {messages.setup.paused}
@@ -171,7 +164,6 @@ const styles = StyleSheet.create({
   modes: { flexDirection: 'row', gap: space.sm },
   mode: { flex: 1 },
   section: { gap: space.md },
-  subtitle: { fontSize: 20 },
   cta: { marginTop: space.sm },
   notice: { fontSize: 15 },
 });
