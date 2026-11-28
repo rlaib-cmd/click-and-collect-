@@ -50,8 +50,18 @@ export function legalSection(value: unknown): LegalSection | null {
 export const legalHref = (section: LegalSection) =>
   ({ pathname: '/legal', params: { section } }) as const;
 
-/** Version de document « AAAA-MM-JJ » → « JJ/MM/AAAA ». */
-export const formatVersion = (version: string) => formatFrenchDate(version) || version;
+/**
+ * Version de document « AAAA-MM-JJ » → « JJ/MM/AAAA » ; « AAAA-MM-JJ.2 » (deuxième publication du
+ * jour, lot 27) → « JJ/MM/AAAA (2) ».
+ */
+export function formatVersion(version: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})\.(\d+)$/.exec(version);
+  if (m?.[1] && m[2]) {
+    const date = formatFrenchDate(m[1]);
+    return date ? `${date} (${m[2]})` : version;
+  }
+  return formatFrenchDate(version) || version;
+}
 
 /** Horodatage d'acceptation → « JJ/MM/AAAA » à l'heure de Paris. */
 export const formatAcceptedOn = (iso: string, timeZone = 'Europe/Paris') =>

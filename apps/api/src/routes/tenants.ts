@@ -3,6 +3,7 @@ import {
   menuModeSchema,
   subdomainSchema,
   tenantThemeSchema,
+  type PublicLegal,
   type RestaurantDto,
   type TenantConfig,
 } from '@splash360/contracts';
@@ -13,7 +14,12 @@ import type {
   TenantStore,
   TenantWithTheme,
 } from '@splash360/db';
-import { menuForMode, promotedProducts } from '@splash360/core';
+import {
+  DEFAULT_DOCUMENT_VERSIONS,
+  menuForMode,
+  promotedProducts,
+  type LegalDocumentKind,
+} from '@splash360/core';
 import { DEFAULT_THEME } from '@splash360/theme';
 import { Hono } from 'hono';
 import { isValidPreviewToken } from '../admin/theme-preview';
@@ -150,9 +156,26 @@ export function tenantRoutes(deps: TenantRoutesDeps) {
     }
   });
 
+  // `text` : conditions générales (versions installées de l'application) ; `documents` : les trois
+  // documents publiés et leur version, ou la version du texte d'attente (lot 27, ADR 0033).
   app.get('/:subdomain/legal', async (c) => {
+    const tenantId = c.get('tenant').id;
+    const published = (await deps.legalDocuments?.current(tenantId)) ?? {};
+    const legacy = await deps.admin.getLegalText(tenantId);
+    const doc = (kind: LegalDocumentKind) => ({
+      version: published[kind]?.version ?? DEFAULT_DOCUMENT_VERSIONS[kind],
+      text: published[kind]?.body ?? (kind === 'terms' ? legacy : null),
+    });
+    const body: PublicLegal = {
+      text: published.terms?.body ?? legacy,
+      documents: {
+        terms: doc('terms'),
+        loyalty_rules: doc('loyalty_rules'),
+        privacy: doc('privacy'),
+      },
+    };
     c.header('Cache-Control', 'public, max-age=300');
-    return c.json({ text: await deps.admin.getLegalText(c.get('tenant').id) });
+    return c.json(body);
   });
 
   registerOrderingRoutes(app, deps);

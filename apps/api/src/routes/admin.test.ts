@@ -118,7 +118,9 @@ describe('authentification du back-office', () => {
     expect(setup.admin.audit.at(-1)).toMatchObject({
       tenantId: BELLA_ID,
       actorEmail: 'admin@splash360.test',
-      action: 'legal.update',
+      // Lot 27 : l'ancien champ publie une version des conditions générales.
+      action: 'legal.publish',
+      target: 'terms',
     });
   });
 });

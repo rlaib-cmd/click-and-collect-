@@ -1,6 +1,7 @@
 import type {
   AdminStore,
   AmbassadorStore,
+  LegalDocumentStore,
   MemberConsentStore,
   MemberSessionStore,
   ProximityStore,
@@ -19,6 +20,7 @@ import {
   preferenceChanges,
   reservedRewardPoints,
   signupConsentRecords,
+  consentVersions,
   type SignupConsents,
 } from '@splash360/core';
 import {
@@ -69,6 +71,11 @@ export interface LoyaltyRoutesDeps {
    * préférences de communication ; absent = rien n'est journalisé, préférences indisponibles.
    */
   readonly memberConsents?: MemberConsentStore | undefined;
+  /**
+   * Documents légaux publiés par l'enseigne (lot 27, ADR 0033) : leur version est enregistrée avec
+   * les acceptations ; absent ou rien publié : versions des textes d'attente.
+   */
+  readonly legalDocuments?: Pick<LegalDocumentStore, 'current'> | undefined;
 }
 
 /** Commandes en cours avec cadeau : leurs points sont réservés (ADR 0013). */
@@ -150,7 +157,14 @@ export function registerLoyaltyRoutes(app: Hono<Env>, deps: LoyaltyRoutesDeps & 
 
   /** Preuve des acceptations de l'inscription (article 7.1), une fois le compte créé. */
   async function recordSignupConsents(tenantId: string, memberId: string, input: SignupConsents) {
-    await deps.memberConsents?.record(tenantId, memberId, signupConsentRecords(input));
+    if (!deps.memberConsents) return;
+    const published = (await deps.legalDocuments?.current(tenantId)) ?? {};
+    const versions = consentVersions({
+      terms: published.terms?.version,
+      loyalty_rules: published.loyalty_rules?.version,
+      privacy: published.privacy?.version,
+    });
+    await deps.memberConsents.record(tenantId, memberId, signupConsentRecords(input, versions));
   }
 
   async function view(

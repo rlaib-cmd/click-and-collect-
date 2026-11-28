@@ -55,6 +55,59 @@ export const CONSENT_VERSIONS: Readonly<Record<ConsentKind, string>> = {
   marketing_email: MARKETING_CONSENT_VERSION,
 };
 
+/**
+ * Documents légaux qu'une enseigne publie au back-office (lot 27, ADR 0033) : conditions
+ * générales, règlement du club, politique de confidentialité.
+ */
+export type LegalDocumentKind = 'terms' | 'loyalty_rules' | 'privacy';
+
+export const LEGAL_DOCUMENT_KINDS: readonly LegalDocumentKind[] = [
+  'terms',
+  'loyalty_rules',
+  'privacy',
+];
+
+/** Versions par défaut : celles des textes d'attente, tant que l'enseigne n'a rien publié. */
+export const DEFAULT_DOCUMENT_VERSIONS: Readonly<Record<LegalDocumentKind, string>> = {
+  terms: TERMS_VERSION,
+  loyalty_rules: LOYALTY_RULES_VERSION,
+  privacy: PRIVACY_POLICY_VERSION,
+};
+
+const VERSION = /^(\d{4}-\d{2}-\d{2})(?:\.(\d{1,3}))?$/;
+
+/** Version de document valide : date de publication « AAAA-MM-JJ », suivie de « .N » au besoin. */
+export function isDocumentVersion(value: string): boolean {
+  return VERSION.test(value);
+}
+
+/**
+ * Version d'une nouvelle publication : la date du jour (heure de Paris) ; si la version
+ * précédente porte déjà cette date (deux publications le même jour), « AAAA-MM-JJ.2 », « .3 »…
+ * Deux textes différents n'ont ainsi jamais la même version.
+ */
+export function nextDocumentVersion(previous: string | null, today: string): string {
+  const m = previous ? VERSION.exec(previous) : null;
+  if (!m || m[1] !== today) return today;
+  return `${today}.${Number(m[2] ?? '1') + 1}`;
+}
+
+/**
+ * Versions enregistrées avec les consentements : celles des documents publiés par l'enseigne,
+ * sinon celles des textes d'attente. La case « 15 ans ou plus » et les offres gardent la version
+ * de leur formulation (constantes).
+ */
+export function consentVersions(published: {
+  readonly [K in LegalDocumentKind]?: string | undefined;
+}): Readonly<Record<ConsentKind, string>> {
+  return {
+    ...CONSENT_VERSIONS,
+    terms: published.terms ?? TERMS_VERSION,
+    loyalty_rules: published.loyalty_rules ?? LOYALTY_RULES_VERSION,
+    privacy_notice: published.privacy ?? PRIVACY_POLICY_VERSION,
+  };
+}
+
 /** Une ligne du journal des consentements (ajout seulement, jamais modifiée). */
 export interface ConsentRecord {
   readonly kind: ConsentKind;
@@ -107,10 +160,15 @@ export function signupConsentsComplete(input: {
   return input.acceptedLoyaltyRules === true && input.ageConfirmed === true;
 }
 
-const record = (kind: ConsentKind, granted: boolean, source: ConsentSource): ConsentRecord => ({
+const record = (
+  kind: ConsentKind,
+  granted: boolean,
+  source: ConsentSource,
+  versions: Readonly<Record<ConsentKind, string>> = CONSENT_VERSIONS,
+): ConsentRecord => ({
   kind,
   granted,
-  documentVersion: CONSENT_VERSIONS[kind],
+  documentVersion: versions[kind],
   source,
 });
 
@@ -119,22 +177,28 @@ const record = (kind: ConsentKind, granted: boolean, source: ConsentSource): Con
  * conditions générales » : conditions et règlement acceptés, offres refusées, ni âge ni information
  * (non affichés par ces versions).
  */
-export function signupConsentRecords(input: SignupConsents): ConsentRecord[] {
+export function signupConsentRecords(
+  input: SignupConsents,
+  /** Versions des documents de l'enseigne (`consentVersions`) ; défaut : textes d'attente. */
+  versions: Readonly<Record<ConsentKind, string>> = CONSENT_VERSIONS,
+): ConsentRecord[] {
+  const r = (kind: ConsentKind, granted: boolean, source: ConsentSource) =>
+    record(kind, granted, source, versions);
   if (isLegacySignup(input)) {
     return [
-      record('terms', true, 'signup_legacy'),
-      record('loyalty_rules', true, 'signup_legacy'),
-      record('marketing_sms', false, 'signup_legacy'),
-      record('marketing_email', false, 'signup_legacy'),
+      r('terms', true, 'signup_legacy'),
+      r('loyalty_rules', true, 'signup_legacy'),
+      r('marketing_sms', false, 'signup_legacy'),
+      r('marketing_email', false, 'signup_legacy'),
     ];
   }
   return [
-    record('terms', true, 'signup'),
-    record('loyalty_rules', input.acceptedLoyaltyRules === true, 'signup'),
-    record('age', input.ageConfirmed === true, 'signup'),
-    record('privacy_notice', true, 'signup'),
-    record('marketing_sms', input.marketingSms === true, 'signup'),
-    record('marketing_email', input.marketingEmail === true, 'signup'),
+    r('terms', true, 'signup'),
+    r('loyalty_rules', input.acceptedLoyaltyRules === true, 'signup'),
+    r('age', input.ageConfirmed === true, 'signup'),
+    r('privacy_notice', true, 'signup'),
+    r('marketing_sms', input.marketingSms === true, 'signup'),
+    r('marketing_email', input.marketingEmail === true, 'signup'),
   ];
 }
 

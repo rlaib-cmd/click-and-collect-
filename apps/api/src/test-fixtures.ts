@@ -10,6 +10,7 @@ import {
   type RestaurantSettingsRecord,
   type TenantWithTheme,
   createMemoryMemberSessionStore,
+  createMemoryLegalDocumentStore,
 } from '@splash360/db';
 import { SignJWT } from 'jose';
 import { createSupabaseVerifier } from './admin/auth';
@@ -243,6 +244,7 @@ export function testSetup(overrides: Partial<AppDeps> = {}) {
     posWebhookSecret: POS_SECRET,
     geo: createDemoGeoProvider(),
     memberSessions: createMemoryMemberSessionStore(),
+    legalDocuments: createMemoryLegalDocumentStore(() => NOW),
     now: () => NOW,
     ...overrides,
   };

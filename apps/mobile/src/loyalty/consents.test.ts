@@ -35,6 +35,7 @@ describe('cases de l’inscription (ADR 0032)', () => {
     expect(legalSection('autre')).toBeNull();
     expect(legalSection(undefined)).toBeNull();
     expect(formatVersion('2026-11-29')).toBe('29/11/2026');
+    expect(formatVersion('2026-12-02.2')).toBe('02/12/2026 (2)');
     expect(formatAcceptedOn('2026-11-29T23:30:00.000Z')).toBe('30/11/2026');
   });
 });

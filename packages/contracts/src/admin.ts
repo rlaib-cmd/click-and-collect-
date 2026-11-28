@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { menuSchema } from './menu';
 import { orderStatusSchema, totalsSchema } from './ordering';
-import { subdomainSchema, tenantThemeSchema } from './tenant';
+import { legalDocumentKindSchema, subdomainSchema, tenantThemeSchema } from './tenant';
 
 const cents = z.number().int().nonnegative();
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -308,6 +308,36 @@ export const themePreviewLinkSchema = z.object({
 export const logoUploadResultSchema = z.object({ logoUrl: z.url() });
 
 export const legalSchema = z.object({ text: z.string().max(50_000).nullable() });
+
+/** Publication d'un document légal (lot 27) : nouveau texte, nouvelle version. */
+export const legalDocumentPublishSchema = z.object({
+  body: z.string().trim().min(1).max(100_000),
+});
+
+const legalVersionSchema = z.object({
+  version: z.string(),
+  publishedAt: z.iso.datetime(),
+  publishedBy: z.string(),
+});
+
+/**
+ * Page « Documents légaux » : pour chaque document, la version publiée (null : texte d'attente
+ * affiché, version par défaut `defaultVersion`) et les dernières versions.
+ */
+export const adminLegalDocumentsSchema = z.object({
+  documents: z.array(
+    z.object({
+      kind: legalDocumentKindSchema,
+      current: legalVersionSchema.extend({ body: z.string() }).nullable(),
+      defaultVersion: z.string(),
+      history: z.array(legalVersionSchema),
+    }),
+  ),
+  /** Conditions générales saisies avant le lot 27, jamais publiées : reprises dans l'éditeur. */
+  legacyTerms: z.string().nullable().default(null),
+});
+
+export type AdminLegalDocuments = z.infer<typeof adminLegalDocumentsSchema>;
 
 export const menuOverrideSchema = z.object({
   kind: z.enum(['category', 'product']),

@@ -1,5 +1,6 @@
 import type {
   MemberConsentStore,
+  LegalDocumentStore,
   MemberSessionStore,
   PosSalesStore,
   ProximityStore,
@@ -124,6 +125,8 @@ export interface AppDeps {
   readonly memberSessions?: MemberSessionStore;
   /** Consentements des membres du club (RGPD, ADR 0032) ; absent = non journalisés. */
   readonly memberConsents?: MemberConsentStore;
+  /** Documents légaux publiés par l'enseigne (lot 27, ADR 0033). */
+  readonly legalDocuments?: LegalDocumentStore;
   /** Ambassadeur (lot 15, ADR 0019) ; absent = fonction désactivée. */
   readonly ambassador?: AmbassadorStore;
   /** Analyse de la photo ambassadeur (lot 17) ; absente = vérification manuelle par l'équipe. */
@@ -421,6 +424,7 @@ export function createApp(input: AppDeps) {
       proximity: deps.proximity,
       memberSessions: deps.memberSessions,
       memberConsents: deps.memberConsents,
+      legalDocuments: deps.legalDocuments,
       cardGateway: deps.cardGateway,
       stripeCustomers: deps.stripeCustomers,
       youfid: deps.youfid ?? null,

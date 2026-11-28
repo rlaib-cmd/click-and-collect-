@@ -49,3 +49,30 @@ export const tenantConfigSchema = z.object({
 export type TenantConfig = z.infer<typeof tenantConfigSchema>;
 export type TenantThemeDto = z.infer<typeof tenantThemeSchema>;
 export type ThemeStyleDto = z.infer<typeof themeStyleSchema>;
+
+/** Documents légaux de l'enseigne (lot 27, ADR 0033). */
+export const legalDocumentKindSchema = z.enum(['terms', 'loyalty_rules', 'privacy']);
+
+/** Un document affiché dans l'application : version en vigueur, texte (null : pas encore publié). */
+export const publicLegalDocumentSchema = z.object({
+  version: z.string(),
+  text: z.string().nullable(),
+});
+
+/**
+ * GET /v1/tenants/:s/legal. `text` : conditions générales (champ historique, lu par les versions
+ * installées de l'application) ; `documents` : les trois documents et leur version (lot 27).
+ */
+export const publicLegalSchema = z.object({
+  text: z.string().nullable(),
+  documents: z
+    .object({
+      terms: publicLegalDocumentSchema,
+      loyalty_rules: publicLegalDocumentSchema,
+      privacy: publicLegalDocumentSchema,
+    })
+    .optional(),
+});
+
+export type LegalDocumentKindDto = z.infer<typeof legalDocumentKindSchema>;
+export type PublicLegal = z.infer<typeof publicLegalSchema>;

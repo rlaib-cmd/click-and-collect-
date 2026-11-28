@@ -24,7 +24,6 @@ import { PhonePreview } from '@/components/PhonePreview';
 import { api, CLIENT_APP_URL, upload } from '@/lib/api';
 import { usePreviewData } from '@/lib/preview-data';
 import { useSession } from '@/lib/session';
-import { useApi } from '@/lib/use-api';
 
 const t = messages.admin.design;
 const s = messages.admin.studio;
@@ -623,15 +622,7 @@ function StyleStep({
   );
 }
 
-// Schéma stable (audit du 25/11, F01) : jamais recréé pendant le rendu.
-const legalSchema = z.object({ text: z.string().nullable() });
-
 function TextStep({ form, setForm }: StepProps) {
-  const { auth } = useSession();
-  const legal = useApi('/legal', legalSchema);
-  const [text, setText] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-  const value = text ?? legal.data?.text ?? '';
   return (
     <Step n={4} title={s.stepTexts}>
       <label>
@@ -642,37 +633,10 @@ function TextStep({ form, setForm }: StepProps) {
           onChange={(e) => setForm({ ...form, tagline: e.target.value || null })}
         />
       </label>
-      <details>
-        <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 14 }}>{t.legal}</summary>
-        <div className="stack" style={{ marginTop: 10 }}>
-          <textarea
-            aria-label={t.legal}
-            rows={6}
-            value={value}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <span className="muted" style={{ fontSize: 13 }}>
-            {t.legalHint}
-          </span>
-          <div className="row">
-            <button
-              type="button"
-              onClick={() =>
-                void api(auth, '/legal', z.undefined(), {
-                  method: 'PUT',
-                  body: { text: value.trim() || null },
-                }).then(
-                  () => setStatus(messages.admin.common.saved),
-                  () => setStatus(messages.admin.common.error),
-                )
-              }
-            >
-              {t.legalSave}
-            </button>
-            {status ? <span role="status">{status}</span> : null}
-          </div>
-        </div>
-      </details>
+      {/* Lot 27 : les textes légaux ont leur page, avec leurs versions. */}
+      <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+        {t.legalMoved} <Link href="/documents-legaux">{messages.admin.nav.legal}</Link>
+      </p>
     </Step>
   );
 }

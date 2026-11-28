@@ -18,3 +18,4 @@ export * from './loyalty-youfid';
 export * from './proximity';
 export * from './splash360-webhooks';
 export * from './member-consents';
+export * from './legal-documents';

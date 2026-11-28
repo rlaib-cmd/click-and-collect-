@@ -16,6 +16,7 @@ export const NAV: readonly NavItem[] = [
   { href: '/accueil', label: t.home, icon: 'home', permission: 'design' },
   { href: '/commandes', label: t.orders, icon: 'orders', permission: 'orders' },
   { href: '/design', label: t.design, icon: 'palette', permission: 'design' },
+  { href: '/documents-legaux', label: t.legal, icon: 'document', permission: 'design' },
   { href: '/carte', label: t.menu, icon: 'burger', permission: 'menu.pause' },
   { href: '/club', label: t.club, icon: 'gift', permission: 'loyalty' },
   { href: '/codes-promo', label: t.promos, icon: 'tag', permission: 'promos' },

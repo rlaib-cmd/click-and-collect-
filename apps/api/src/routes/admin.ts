@@ -3,6 +3,10 @@ import { MenuUnavailableError, type MenuCache } from '@splash360/api-menu';
 import {
   addDays,
   can,
+  DEFAULT_DOCUMENT_VERSIONS,
+  LEGAL_DOCUMENT_KINDS,
+  type LegalDocumentKind,
+  toLocal,
   canAssignRole,
   fromLocal,
   canEditRestaurantField,
@@ -27,6 +31,9 @@ import {
   ORDER_HISTORY_PAGE,
   ordersHistoryQuerySchema,
   legalSchema,
+  legalDocumentKindSchema,
+  legalDocumentPublishSchema,
+  type AdminLegalDocuments,
   pointsAdjustSchema,
   rewardCategoriesSchema,
   menuOverrideSchema,
@@ -56,6 +63,7 @@ import { DEFAULT_THEME, themeChanges } from '@splash360/theme';
 import type {
   AmbassadorStore,
   AdminStore,
+  LegalDocumentStore,
   MemberConsentStore,
   MemberSessionStore,
   StripeCustomerStore,
@@ -154,6 +162,8 @@ export interface AdminRoutesDeps extends NotifyDeps {
   readonly splash360Webhooks?: Splash360WebhookStore | undefined;
   /** Secrets de signature des webhooks posés sur le serveur. */
   readonly splash360WebhooksConfigured?: boolean | undefined;
+  /** Documents légaux publiés par l'enseigne (lot 27) ; absent = champ historique seulement. */
+  readonly legalDocuments?: LegalDocumentStore | undefined;
   /** Géocodeur (Base Adresse Nationale) : position d'un restaurant depuis son adresse (lot 27). */
   readonly geo?: GeoProvider | undefined;
   readonly now?: (() => Date) | undefined;
@@ -912,19 +922,107 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     return c.json({ logoUrl }, 201);
   });
 
-  app.get(
-    '/legal',
-    async (c) => allow(c, 'design') ?? c.json({ text: await deps.admin.getLegalText(tenantId(c)) }),
-  );
+  // ——— Documents légaux (lot 27, ADR 0033) : versions publiées par l'enseigne ———
+  const today = () => toLocal(deps.now?.() ?? new Date(), 'Europe/Paris').date;
+
+  /** Publie un document s'il change ; journalisé. Les conditions générales gardent le champ historique. */
+  async function publishLegal(c: C, kind: LegalDocumentKind, text: string) {
+    const store = deps.legalDocuments;
+    if (!store) return null;
+    const current = (await store.current(tenantId(c)))[kind];
+    if (current && current.body === text) return { doc: current, published: false };
+    const doc = await store.publish({
+      tenantId: tenantId(c),
+      kind,
+      body: text,
+      publishedBy: ctx(c).staff.email,
+      today: today(),
+    });
+    if (kind === 'terms') await deps.admin.setLegalText(tenantId(c), text);
+    await audit(c, 'legal.publish', kind, { version: doc.version, length: text.length });
+    return { doc, published: true };
+  }
+
+  // Champ historique (conditions générales) : lu et écrit par les anciennes versions du back-office.
+  app.get('/legal', async (c) => {
+    const denied = allow(c, 'design');
+    if (denied) return denied;
+    const terms = (await deps.legalDocuments?.current(tenantId(c)))?.terms;
+    return c.json({ text: terms?.body ?? (await deps.admin.getLegalText(tenantId(c))) });
+  });
 
   app.put('/legal', async (c) => {
     const denied = allow(c, 'design');
     if (denied) return denied;
     const input = await body(c, legalSchema);
     if (!input) return apiError(c, 'invalid_request', 'Texte invalide');
-    await deps.admin.setLegalText(tenantId(c), input.text);
+    const text = input.text?.trim() ?? '';
+    if (text && deps.legalDocuments) {
+      await publishLegal(c, 'terms', text);
+      return c.body(null, 204);
+    }
+    await deps.admin.setLegalText(tenantId(c), text || null);
     await audit(c, 'legal.update', null);
     return c.body(null, 204);
+  });
+
+  app.get('/legal/documents', async (c) => {
+    const denied = allow(c, 'design');
+    if (denied) return denied;
+    const store = deps.legalDocuments;
+    if (!store) return apiError(c, 'not_found', 'Documents légaux indisponibles');
+    const current = await store.current(tenantId(c));
+    const legacy = await deps.admin.getLegalText(tenantId(c));
+    const documents: AdminLegalDocuments['documents'] = [];
+    for (const kind of LEGAL_DOCUMENT_KINDS) {
+      const doc = current[kind];
+      const history = await store.history(tenantId(c), kind, 10);
+      documents.push({
+        kind,
+        // Conditions générales saisies avant le lot 27 : reprises comme texte à publier.
+        current: doc
+          ? {
+              version: doc.version,
+              publishedAt: doc.publishedAt,
+              publishedBy: doc.publishedBy,
+              body: doc.body,
+            }
+          : null,
+        defaultVersion: DEFAULT_DOCUMENT_VERSIONS[kind],
+        history: history.map((h) => ({
+          version: h.version,
+          publishedAt: h.publishedAt,
+          publishedBy: h.publishedBy,
+        })),
+      });
+    }
+    const body: AdminLegalDocuments = {
+      documents,
+      legacyTerms: current.terms ? null : legacy,
+    };
+    c.header('Cache-Control', 'no-store');
+    return c.json(body);
+  });
+
+  app.put('/legal/documents/:kind', async (c) => {
+    const denied = allow(c, 'design');
+    if (denied) return denied;
+    const kind = legalDocumentKindSchema.safeParse(c.req.param('kind'));
+    if (!kind.success) return apiError(c, 'not_found', 'Document inconnu');
+    const input = await body(c, legalDocumentPublishSchema);
+    if (!input)
+      return apiError(c, 'invalid_request', 'Texte invalide (100 000 caractères au plus)');
+    const result = await publishLegal(c, kind.data, input.body);
+    if (!result) return apiError(c, 'not_found', 'Documents légaux indisponibles');
+    return c.json(
+      {
+        kind: result.doc.kind,
+        version: result.doc.version,
+        publishedAt: result.doc.publishedAt,
+        published: result.published,
+      },
+      result.published ? 201 : 200,
+    );
   });
 
   // ——— Réglages de commande ———

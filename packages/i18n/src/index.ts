@@ -237,7 +237,7 @@ export const fr = {
       privacy: 'Politique de confidentialité',
     },
     version: (date: string) => `Version du ${date}`,
-    // À compléter : textes définitifs à fournir par l'enseigne (documents juridiques en attente).
+    // Textes d'attente, tant que l'enseigne n'a rien publié (page « Documents légaux », lot 27).
     loyaltyPending: (name: string) =>
       `Le règlement du programme de fidélité de ${name} sera affiché ici.`,
     privacyPending: (name: string) =>

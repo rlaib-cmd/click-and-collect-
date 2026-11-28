@@ -1,10 +1,10 @@
-import { LOYALTY_RULES_VERSION, PRIVACY_POLICY_VERSION, TERMS_VERSION } from '@splash360/core';
+import { publicLegalSchema } from '@splash360/contracts';
+import { DEFAULT_DOCUMENT_VERSIONS, type LegalDocumentKind } from '@splash360/core';
 import { messages } from '@splash360/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import { z } from 'zod';
 import { apiGet } from '@/api/client';
 import { useAmbassador } from '@/api/hooks';
 import { Loading, PrimaryButton, Screen } from '@/components/ui';
@@ -16,9 +16,9 @@ import { useTenant } from '@/tenant/TenantProvider';
 const t = messages.legal;
 
 /**
- * Informations légales : conditions générales et mentions légales saisies par l'enseigne au
- * back-office, règlement du programme de fidélité et politique de confidentialité (ADR 0032, textes
- * à compléter), conditions Ambassadeur. `?section=cgu|fidelite|confidentialite` ouvre la page sur
+ * Informations légales : conditions générales, règlement du programme de fidélité et politique de
+ * confidentialité publiés par l'enseigne au back-office, avec leur version (lot 27, ADR 0033 ; texte
+ * d'attente tant que rien n'est publié), conditions Ambassadeur. `?section=cgu|fidelite|confidentialite` ouvre la page sur
  * la section demandée (liens des cases de l'inscription).
  */
 export default function LegalScreen() {
@@ -33,13 +33,25 @@ export default function LegalScreen() {
   const ambassador = useAmbassador();
   const legal = useQuery({
     queryKey: ['legal', sub],
-    queryFn: () => apiGet(`/v1/tenants/${sub}/legal`, z.object({ text: z.string().nullable() })),
+    queryFn: () => apiGet(`/v1/tenants/${sub}/legal`, publicLegalSchema),
   });
   const targetY = target ? offsets[target] : undefined;
   useEffect(() => {
     if (targetY !== undefined) scroll.current?.scrollTo({ y: targetY, animated: false });
   }, [targetY]);
   if (legal.isPending) return <Loading />;
+
+  // Lot 27 : documents publiés par l'enseigne et leur version ; textes d'attente sinon.
+  const doc = (kind: LegalDocumentKind) => {
+    const published = legal.data?.documents?.[kind];
+    return {
+      version: published?.version ?? DEFAULT_DOCUMENT_VERSIONS[kind],
+      text: published?.text ?? (kind === 'terms' ? (legal.data?.text ?? null) : null),
+    };
+  };
+  const terms = doc('terms');
+  const loyaltyRules = doc('loyalty_rules');
+  const privacy = doc('privacy');
 
   const section = (id: LegalSection, title: string, version: string, body: ReactNode) => (
     <View
@@ -69,16 +81,20 @@ export default function LegalScreen() {
         >
           {t.title}
         </Text>
-        {section('cgu', t.sections.terms, TERMS_VERSION, legal.data?.text ?? t.pending(name))}
-        {/* À compléter : règlement et politique définitifs (documents juridiques en attente). */}
+        {section('cgu', t.sections.terms, terms.version, terms.text ?? t.pending(name))}
         {club
-          ? section('fidelite', t.sections.loyalty, LOYALTY_RULES_VERSION, t.loyaltyPending(name))
+          ? section(
+              'fidelite',
+              t.sections.loyalty,
+              loyaltyRules.version,
+              loyaltyRules.text ?? t.loyaltyPending(name),
+            )
           : null}
         {section(
           'confidentialite',
           t.sections.privacy,
-          PRIVACY_POLICY_VERSION,
-          t.privacyPending(name),
+          privacy.version,
+          privacy.text ?? t.privacyPending(name),
         )}
         {ambassador.data?.enabled ? (
           <>

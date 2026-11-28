@@ -426,8 +426,8 @@ export const adminFr = {
       'Logo, couleurs, style, slogan, carte et produits, fidélité, codes promo, textes légaux.',
     storeTitle: 'Nécessite une nouvelle version sur les stores',
     storeList: 'Icône de l’application, nom sous l’icône, écran de démarrage.',
-    legalSave: 'Enregistrer les textes légaux',
-    legalHint: 'Publiés tout de suite (pas de brouillon).',
+    legalMoved:
+      'Conditions générales, règlement du club et politique de confidentialité : page « Documents légaux ».',
   },
   settings: {
     modes: 'Modes de commande',
@@ -778,6 +778,30 @@ export const adminFr = {
     } as Readonly<Record<string, string>>,
   },
   audit: { action: 'Action', actor: 'Auteur', target: 'Cible', at: 'Date' },
+  /** Documents légaux publiés par l'enseigne (lot 27, ADR 0033). */
+  legalDocs: {
+    intro:
+      'Les textes affichés dans l’application, page « Informations légales ». Chaque publication crée une nouvelle version, datée : c’est elle que les membres acceptent en s’inscrivant au club. Splash360 ne rédige pas ces textes : collez ceux validés par votre conseil.',
+    titles: {
+      terms: 'Conditions générales d’utilisation et de vente, mentions légales',
+      loyalty_rules: 'Règlement du programme de fidélité',
+      privacy: 'Politique de confidentialité',
+    },
+    published: (version: string, date: string, by: string) =>
+      `Version ${version} en vigueur, publiée le ${date} par ${by}.`,
+    pending: (version: string) =>
+      `Rien de publié : l’application affiche un texte d’attente (version ${version}).`,
+    legacy:
+      'Texte repris de l’ancien champ du studio, jamais publié comme version : publiez-le pour le dater.',
+    publish: 'Publier une nouvelle version',
+    confirmPublish:
+      'Publier ce texte ? Il remplace la version en vigueur dans l’application ; les prochaines inscriptions au club enregistreront cette nouvelle version.',
+    unchanged: 'Texte identique à la version en vigueur : rien n’a été publié.',
+    done: (version: string) => `Version ${version} publiée.`,
+    empty: 'Le texte ne peut pas être vide.',
+    history: 'Versions publiées',
+    unavailable: 'Documents légaux indisponibles sur ce serveur.',
+  },
   /** Fiches des restaurants (lot 27, ADR 0033). */
   restaurants: {
     intro:

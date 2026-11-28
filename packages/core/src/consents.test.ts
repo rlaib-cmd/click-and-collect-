@@ -4,8 +4,14 @@ import {
   CONSENT_VERSIONS,
   MARKETING_CONSENT_VERSION,
   TERMS_VERSION,
+  DEFAULT_DOCUMENT_VERSIONS,
+  LOYALTY_RULES_VERSION,
+  PRIVACY_POLICY_VERSION,
   consentState,
+  consentVersions,
+  isDocumentVersion,
   isLegacySignup,
+  nextDocumentVersion,
   latestConsents,
   preferenceChanges,
   signupConsentRecords,
@@ -137,5 +143,50 @@ describe('état actuel et retrait', () => {
         source: 'account',
       },
     ]);
+  });
+});
+
+describe('documents légaux publiés par l’enseigne (lot 27)', () => {
+  it('versionne par date de publication, puis .2, .3 le même jour', () => {
+    expect(nextDocumentVersion(null, '2026-12-02')).toBe('2026-12-02');
+    expect(nextDocumentVersion('2026-11-29', '2026-12-02')).toBe('2026-12-02');
+    expect(nextDocumentVersion('2026-12-02', '2026-12-02')).toBe('2026-12-02.2');
+    expect(nextDocumentVersion('2026-12-02.2', '2026-12-02')).toBe('2026-12-02.3');
+    expect(nextDocumentVersion('2026-12-02.9', '2026-12-03')).toBe('2026-12-03');
+    // Première publication le jour même de la version du texte d'attente : jamais confondues.
+    expect(nextDocumentVersion(DEFAULT_DOCUMENT_VERSIONS.terms, TERMS_VERSION)).toBe(
+      `${TERMS_VERSION}.2`,
+    );
+    expect(isDocumentVersion('2026-12-02.12')).toBe(true);
+    expect(isDocumentVersion('v2')).toBe(false);
+  });
+
+  it('enregistre les versions publiées par l’enseigne, sinon celles des textes d’attente', () => {
+    const versions = consentVersions({ terms: '2026-12-02', privacy: '2026-12-03.2' });
+    expect(versions).toMatchObject({
+      terms: '2026-12-02',
+      loyalty_rules: LOYALTY_RULES_VERSION,
+      privacy_notice: '2026-12-03.2',
+      age: TERMS_VERSION,
+      marketing_sms: MARKETING_CONSENT_VERSION,
+    });
+    const records = signupConsentRecords(
+      {
+        acceptedTerms: true,
+        acceptedLoyaltyRules: true,
+        ageConfirmed: true,
+        marketingSms: false,
+        marketingEmail: false,
+      },
+      versions,
+    );
+    const byKind = Object.fromEntries(records.map((r) => [r.kind, r.documentVersion]));
+    expect(byKind).toMatchObject({
+      terms: '2026-12-02',
+      loyalty_rules: LOYALTY_RULES_VERSION,
+      privacy_notice: '2026-12-03.2',
+    });
+    expect(consentVersions({})).toEqual(CONSENT_VERSIONS);
+    expect(consentVersions({}).privacy_notice).toBe(PRIVACY_POLICY_VERSION);
   });
 });
