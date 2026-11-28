@@ -10,6 +10,9 @@ export const restaurantSchema = z.object({
   city: z.string(),
   /** paused = commande en ligne mise en pause par l'équipe. */
   status: z.enum(['active', 'paused']),
+  /** Position du restaurant (tri « Autour de moi ») ; null si inconnue ou API plus ancienne. */
+  latitude: z.number().min(-90).max(90).nullable().default(null),
+  longitude: z.number().min(-180).max(180).nullable().default(null),
 });
 
 export const restaurantListSchema = z.object({ restaurants: z.array(restaurantSchema) });

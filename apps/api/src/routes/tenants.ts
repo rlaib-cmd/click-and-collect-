@@ -52,6 +52,8 @@ function toRestaurantDto(r: Restaurant): RestaurantDto {
     postalCode: r.postalCode,
     city: r.city,
     status: r.status === 'paused' ? 'paused' : 'active',
+    latitude: r.latitude,
+    longitude: r.longitude,
   };
 }
 

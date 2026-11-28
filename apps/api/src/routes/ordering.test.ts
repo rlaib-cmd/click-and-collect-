@@ -249,5 +249,17 @@ describe('suggestions d’adresse', () => {
     const res = await testApp().request('/v1/tenants/bella/geo/search?q=richard lenoir');
     const body = (await res.json()) as { results: { postalCode: string }[] };
     expect(body.results[0]?.postalCode).toBe('75011');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
+  });
+
+  it('cherche une rue ou une ville avec scope=place', async () => {
+    const res = await testApp().request('/v1/tenants/bella/geo/search?q=versailles&scope=place');
+    const body = (await res.json()) as { results: { city: string }[] };
+    expect(body.results[0]?.city).toBe('Versailles');
+  });
+
+  it('ne cherche rien sous trois caractères', async () => {
+    const res = await testApp().request('/v1/tenants/bella/geo/search?q=%20ab%20&scope=place');
+    expect(await res.json()).toEqual({ results: [] });
   });
 });

@@ -41,6 +41,8 @@ describe('mise en avant sur l’accueil', () => {
       postalCode: '',
       city: '',
       status,
+      latitude: null,
+      longitude: null,
     });
     expect(homeRestaurant([r('x', 'paused'), r('y', 'active')])).toBe('y');
     expect(homeRestaurant([r('x', 'paused')])).toBe('x');

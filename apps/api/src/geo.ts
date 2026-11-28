@@ -2,9 +2,15 @@ import type { AddressDto } from '@splash360/contracts';
 
 export type GeoResult = Omit<AddressDto, 'instructions'>;
 
-/** Suggestions d'adresse (accueil, livraison). */
+/**
+ * Portée d'une recherche : `address` (numéro et rue, adresse de livraison) ou `place` (adresse,
+ * rue ou ville, pour trouver le restaurant le plus proche).
+ */
+export type GeoScope = 'address' | 'place';
+
+/** Suggestions d'adresse (accueil, livraison, choix du restaurant). */
 export interface GeoProvider {
-  search(query: string): Promise<GeoResult[]>;
+  search(query: string, scope?: GeoScope): Promise<GeoResult[]>;
 }
 
 interface GeoJsonResponse {
@@ -23,11 +29,11 @@ export function createBanGeoProvider(
   fetchImpl: typeof fetch = fetch,
 ): GeoProvider {
   return {
-    async search(query) {
+    async search(query, scope = 'address') {
       const url = new URL(baseUrl);
       url.searchParams.set('q', query);
       url.searchParams.set('limit', '5');
-      url.searchParams.set('type', 'housenumber');
+      if (scope === 'address') url.searchParams.set('type', 'housenumber');
       const res = await fetchImpl(url, { signal: AbortSignal.timeout(4000) });
       if (!res.ok) throw new Error(`Géocodeur : HTTP ${res.status}`);
       const body = (await res.json()) as GeoJsonResponse;

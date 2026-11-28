@@ -240,11 +240,15 @@ export function registerOrderingRoutes(app: Hono<Env>, deps: OrderingRoutesDeps)
     return c.json(body, created.replayed ? 200 : 201);
   });
 
+  // `scope=place` : rue ou ville acceptée (choix du restaurant) ; sinon numéro et rue (livraison).
   app.get('/:subdomain/geo/search', async (c) => {
     const q = (c.req.query('q') ?? '').trim();
+    const scope = c.req.query('scope') === 'place' ? 'place' : 'address';
     if (q.length < 3 || q.length > 200) return c.json({ results: [] });
     try {
-      return c.json({ results: await deps.geo.search(q) });
+      const results = await deps.geo.search(q, scope);
+      c.header('Cache-Control', 'public, max-age=300');
+      return c.json({ results });
     } catch {
       return c.json({ results: [] });
     }
