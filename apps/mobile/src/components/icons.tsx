@@ -18,6 +18,7 @@ export type IconName =
   | 'chevron'
   | 'store'
   | 'pin'
+  | 'bag'
   | 'bell'
   | 'check';
 
@@ -101,6 +102,12 @@ export function Icon({ name, color, size = 24 }: { name: IconName; color: string
         <>
           <Path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" {...common} />
           <Circle cx={12} cy={9.5} r={2.5} {...common} />
+        </>
+      ) : null}
+      {name === 'bag' ? (
+        <>
+          <Path d="M5 8h14l-1 13H6z" {...common} strokeLinejoin="round" />
+          <Path d="M9 8V6a3 3 0 0 1 6 0v2" {...common} />
         </>
       ) : null}
       {name === 'bell' ? (

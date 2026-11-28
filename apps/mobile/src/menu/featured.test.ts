@@ -1,6 +1,6 @@
 import type { MenuDto, ProductDto } from '@splash360/contracts';
 import { describe, expect, it } from 'vitest';
-import { featuredProducts, heroProduct, homeRestaurant } from './featured';
+import { categoryTiles, featuredProducts, heroProduct, homeRestaurant } from './featured';
 
 const product = (id: string, featured: boolean, available = true): ProductDto => ({
   id,
@@ -46,6 +46,28 @@ describe('mise en avant sur l’accueil', () => {
     expect(homeRestaurant([r('x', 'paused')])).toBe('x');
     expect(homeRestaurant([])).toBeNull();
     expect(homeRestaurant(undefined)).toBeNull();
+  });
+
+  it('illustre chaque catégorie non vide par la première photo de ses produits', () => {
+    const withPhoto: MenuDto = {
+      ...menu,
+      categories: [
+        ...menu.categories,
+        { id: 'd', name: 'Vide', products: [] },
+        {
+          id: 'e',
+          name: 'Desserts',
+          products: [product('cookie', false), { ...product('brownie', false), imageUrl: 'b.png' }],
+        },
+      ],
+    };
+    expect(categoryTiles(withPhoto)).toEqual([
+      { id: 'a', name: 'Burgers', imageUrl: null },
+      { id: 'b', name: 'Sides', imageUrl: null },
+      { id: 'c', name: 'Bon plan', imageUrl: null },
+      { id: 'e', name: 'Desserts', imageUrl: 'b.png' },
+    ]);
+    expect(categoryTiles(undefined)).toEqual([]);
   });
 
   it('choisit le produit à la une : mis en avant avec photo, sinon le premier disponible avec photo', () => {

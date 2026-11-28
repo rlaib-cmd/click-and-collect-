@@ -20,6 +20,24 @@ export function featuredProducts(menu: MenuDto | undefined, max = 10): ProductDt
   return out;
 }
 
+/** Catégorie du carrousel « La carte » de l'accueil, illustrée par la photo de son premier produit. */
+export interface CategoryTile {
+  readonly id: string;
+  readonly name: string;
+  readonly imageUrl: string | null;
+}
+
+/** Catégories non vides de la carte, dans l'ordre, avec la première photo de produit trouvée. */
+export function categoryTiles(menu: MenuDto | undefined): CategoryTile[] {
+  return (menu?.categories ?? [])
+    .filter((c) => c.products.length > 0)
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      imageUrl: c.products.find((p) => p.imageUrl)?.imageUrl ?? null,
+    }));
+}
+
 /**
  * Produit à la une de l'accueil : le premier mis en avant qui a une photo, sinon le premier
  * produit disponible avec photo. null sans photo sur la carte.

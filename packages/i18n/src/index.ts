@@ -352,7 +352,8 @@ export const fr = {
     order: 'Commander',
     card: 'Ma carte',
     orders: 'Commandes',
-    account: 'Mon compte',
+    /** Libellé court de l'onglet ; l'écran garde le titre « Mon compte ». */
+    account: 'Compte',
   },
   /** Accueil : en-tête, produit à la une, « Ma dernière commande ». */
   home: {
@@ -361,6 +362,19 @@ export const fr = {
     hero: (name: string) => `${name} : commander`,
     lastOrder: 'Ma dernière commande',
     reorder: 'Recommander',
+    /** Bandeau du club sous l'en-tête. */
+    club: (brand: string) => `Club ${brand}`,
+    memberPoints: (n: number) => `${n} ${pts(n)}`,
+    hello: (name: string) => `Salut ${name}`,
+    openCard: (name: string, n: number) => `Salut ${name}, ${n} ${pts(n)}. Ouvrir ma carte`,
+    joinClub: (n: number) => `Rejoins le club · ${n} ${pts(n)} offerts`,
+    /** Ligne de retrait : mode, adresse du restaurant, « Changer ». */
+    change: 'Changer',
+    changeLabel: (mode: string, address: string) =>
+      `${mode}, ${address}. Changer de restaurant ou de mode`,
+    menuTitle: 'La carte',
+    seeAll: 'Tout voir',
+    category: (name: string) => `${name} : voir la carte`,
   },
   /** Onglet « Ma carte » : carte de membre en ticket, solde et prochain cadeau. */
   qr: {

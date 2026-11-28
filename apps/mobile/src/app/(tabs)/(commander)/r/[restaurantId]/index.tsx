@@ -2,7 +2,7 @@ import type { ProductDto } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -25,7 +25,11 @@ import { BackButton, ErrorState, Loading, Screen } from '@/components/ui';
 import { useTenant } from '@/tenant/TenantProvider';
 
 export default function MenuScreen() {
-  const { restaurantId } = useLocalSearchParams<{ restaurantId: string }>();
+  // `category` : catégorie à afficher d'emblée (carrousel « La carte » de l'accueil).
+  const { restaurantId, category } = useLocalSearchParams<{
+    restaurantId: string;
+    category?: string;
+  }>();
   const { config, palette, style, radii } = useTenant();
   const brandHeader = style.header === 'brand';
   const menu = useMenu(restaurantId);
@@ -49,6 +53,27 @@ export default function MenuScreen() {
       })),
     [menu.data],
   );
+
+  // Arrivée depuis une catégorie de l'accueil : on l'active et on y fait défiler la liste.
+  useEffect(() => {
+    if (!category) return;
+    const index = sections.findIndex((s) => s.key === category);
+    if (index < 0) return;
+    setActive(index);
+    // Deux passes : la seconde corrige la position une fois les cartes mesurées.
+    const scroll = () => {
+      list.current?.scrollToLocation({
+        sectionIndex: index,
+        itemIndex: 0,
+        viewOffset: 48,
+        animated: false,
+      });
+      const tab = tabLayouts.current[index];
+      if (tab) tabsBar.current?.scrollTo({ x: Math.max(0, tab.x - 16), animated: false });
+    };
+    const timers = [setTimeout(scroll, 300), setTimeout(scroll, 1000)];
+    return () => timers.forEach(clearTimeout);
+  }, [category, sections]);
 
   if (menu.isPending) return <Loading />;
   if (menu.isError)

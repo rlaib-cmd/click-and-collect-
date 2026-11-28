@@ -7,7 +7,7 @@ import { radius } from '@/components/ui/tokens';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { useTenant } from '@/tenant/TenantProvider';
 
-/** Les quatre onglets de la barre ; `routes` : écrans qui allument l'onglet. */
+/** Les cinq onglets de la barre ; `routes` : écrans qui allument l'onglet. */
 const TABS: readonly {
   name: string;
   label: string;
@@ -16,6 +16,13 @@ const TABS: readonly {
   routes: readonly string[];
 }[] = [
   { name: 'index', label: messages.tabs.home, icon: 'home', loyalty: false, routes: ['index'] },
+  {
+    name: '(commander)',
+    label: messages.tabs.order,
+    icon: 'burger',
+    loyalty: false,
+    routes: ['(commander)'],
+  },
   {
     name: 'carte',
     label: messages.tabs.card,
@@ -39,20 +46,17 @@ const TABS: readonly {
   },
 ];
 
-/** Écrans du navigateur d'onglets absents de la barre : Avantages et le parcours de commande. */
-const HIDDEN = ['avantages', '(commander)'] as const;
+/** Écran du navigateur d'onglets absent de la barre : Avantages (ouvert depuis « Ma carte »). */
+const HIDDEN = ['avantages'] as const;
 
-/**
- * Onglet allumé : le parcours de commande dépend de l'accueil (« Commander »), sauf le suivi d'une
- * commande qui allume « Commandes ».
- */
+/** Onglet allumé : le suivi d'une commande (dans le parcours de commande) allume « Commandes ». */
 function activeTab(current: string | undefined, segments: readonly string[]): string | undefined {
-  if (current === '(commander)') return segments.includes('order') ? 'commandes' : 'index';
+  if (current === '(commander)' && segments.includes('order')) return 'commandes';
   return TABS.find((t) => current !== undefined && t.routes.includes(current))?.name;
 }
 
 /**
- * Barre à quatre onglets (proposition de design) : Accueil, Ma carte, Commandes, Mon compte.
+ * Barre à cinq onglets (proposition de design) : Accueil, Commander, Ma carte, Commandes, Compte.
  * Sans club fidélité, « Ma carte » disparaît. L'onglet actif porte une pastille aux couleurs de
  * l'enseigne.
  */

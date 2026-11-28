@@ -1,5 +1,4 @@
-import { formatPrice } from '@/lib/format';
-import type { ProductDto } from '@splash360/contracts';
+import type { ProductDto, RestaurantDto } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -17,27 +16,30 @@ import {
   Card,
   PrimaryButton,
   SectionHeader,
-  cardBackground,
   displayText,
+  onInk,
   pageBackground,
   radius,
   space,
   strongText,
 } from '@/components/ui';
 import { useCart } from '@/cart/CartProvider';
+import { formatPrice } from '@/lib/format';
 import { farewellMessage } from '@/loyalty/account-deletion';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { tierProducts, useRewardCatalog } from '@/loyalty/rewards';
-import { heroProduct, homeRestaurant } from '@/menu/featured';
+import { categoryTiles, heroProduct, homeRestaurant, type CategoryTile } from '@/menu/featured';
 import { useTenant } from '@/tenant/TenantProvider';
 
 const t = messages.loyalty;
+const h = messages.home;
 
-const goOrder = () => router.navigate({ pathname: '/commander', params: { mode: 'pickup' } });
+const goOrder = () => router.navigate('/commander');
 
 /**
- * Accueil (proposition de design) : en-tête compact (logo, restaurant), produit à la une sur la
- * couleur de l'enseigne, grand bouton « Commander », « Ma dernière commande », puis le club.
+ * Accueil (proposition de design) : en-tête compact au logo centré, bandeau du club, ligne de
+ * retrait, produit à la une sur la couleur de l'enseigne, « Commander », la carte par catégories,
+ * puis le club.
  */
 export default function HomeScreen() {
   const { config, palette, style } = useTenant();
@@ -52,6 +54,7 @@ export default function HomeScreen() {
     restaurants.data?.find((r) => r.id === homeRestaurant(restaurants.data));
   const menu = useMenu(restaurant?.id ?? '');
   const hero = heroProduct(menu.data);
+  const categories = categoryTiles(menu.data);
 
   return (
     <ScrollView
@@ -61,35 +64,35 @@ export default function HomeScreen() {
       <View
         style={[
           styles.header,
-          { paddingTop: insets.top + space.xs, backgroundColor: palette.background },
+          {
+            paddingTop: insets.top + space.sm,
+            backgroundColor: palette.background,
+            borderColor: palette.border,
+          },
         ]}
       >
-        <View style={styles.headerLogo}>
-          {config.theme.logoUrl ? (
-            <TenantLogo size={38} wide />
-          ) : (
-            <View style={styles.headerName}>
-              <TenantLogo size={38} />
-              <Text
-                style={[styles.brandName, strongText(style), { color: palette.text }]}
-                accessibilityRole="header"
-              >
-                {config.tenant.name}
-              </Text>
-            </View>
-          )}
-        </View>
+        {config.theme.logoUrl ? (
+          <TenantLogo size={30} wide />
+        ) : (
+          <View style={styles.headerName}>
+            <TenantLogo size={30} />
+            <Text
+              style={[styles.brandName, strongText(style), { color: palette.text }]}
+              accessibilityRole="header"
+            >
+              {config.tenant.name}
+            </Text>
+          </View>
+        )}
       </View>
+
+      {club ? <ClubStrip welcomePoints={club.welcomePoints} /> : null}
+      {restaurant ? <PickupRow restaurant={restaurant} /> : null}
 
       <Hero product={hero} />
 
       <View style={styles.content}>
-        <PrimaryButton
-          label={messages.home.order}
-          variant="ink"
-          onPress={() => router.navigate('/commander')}
-          style={styles.orderButton}
-        />
+        <PrimaryButton label={h.order} variant="ink" onPress={goOrder} style={styles.orderButton} />
 
         {/* Compte tout juste supprimé (ADR 0028) : confirmation jusqu'à sa fermeture. */}
         {farewell ? (
@@ -114,10 +117,8 @@ export default function HomeScreen() {
 
         <OrderShortcuts />
 
-        {member ? (
-          <Text style={[styles.hello, strongText(style), { color: palette.text }]}>
-            {t.hello(member.name)}
-          </Text>
+        {restaurant && categories.length > 0 ? (
+          <Categories restaurantId={restaurant.id} categories={categories} />
         ) : null}
 
         <AmbassadorCard />
@@ -190,18 +191,157 @@ export default function HomeScreen() {
 }
 
 /**
- * Bloc à la une, pleine largeur, sur la couleur de l'enseigne : nom du produit en très grand et
- * sa photo ; sans photo sur la carte, le nom de l'enseigne et sa signature.
+ * Bandeau sombre du club sous l'en-tête : membre → club, points, « Salut … › » (Ma carte) ;
+ * visiteur → « Rejoins le club · N points offerts › » (adhésion, dans Ma carte).
+ */
+function ClubStrip({ welcomePoints }: { welcomePoints: number }) {
+  const { config, palette } = useTenant();
+  const { member } = useLoyalty();
+  const accent = onInk(palette);
+  const ink = palette.background;
+  const open = () => router.navigate('/carte');
+  if (!member) {
+    const label = h.joinClub(welcomePoints);
+    return (
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        onPress={open}
+        style={[styles.strip, { backgroundColor: palette.text }]}
+      >
+        <Icon name="star" color={accent} size={18} />
+        <Text style={[styles.stripText, styles.flex, { color: ink }]} numberOfLines={1}>
+          {label}
+        </Text>
+        <Icon name="chevron" color={ink} size={16} />
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={h.openCard(member.name, member.points)}
+      onPress={open}
+      style={[styles.strip, { backgroundColor: palette.text }]}
+    >
+      <Text style={[styles.stripClub, styles.flex, { color: ink }]} numberOfLines={1}>
+        {h.club(config.tenant.name)}
+      </Text>
+      <View style={styles.stripPoints}>
+        <Icon name="star" color={accent} size={16} />
+        <Text style={[styles.stripText, { color: accent }]}>{h.memberPoints(member.points)}</Text>
+      </View>
+      <View style={styles.stripHello}>
+        <Text style={[styles.stripText, { color: ink }]} numberOfLines={1}>
+          {h.hello(member.name)}
+        </Text>
+        <Icon name="chevron" color={ink} size={16} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Ligne de retrait : mode du panier et ville du restaurant, « Changer › » vers le choix. */
+function PickupRow({ restaurant }: { restaurant: RestaurantDto }) {
+  const { palette } = useTenant();
+  const { cart } = useCart();
+  const mode = cart.setup.mode === 'delivery' ? t.delivery : t.pickup;
+  const place = restaurant.city || restaurant.addressLine;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={h.changeLabel(mode, place)}
+      onPress={goOrder}
+      style={[styles.pickup, { backgroundColor: palette.background, borderColor: palette.border }]}
+    >
+      <Icon name="bag" color={palette.text} size={20} />
+      <Text style={[styles.pickupText, { color: palette.text }]} numberOfLines={1}>
+        <Text style={styles.pickupMode}>{mode}</Text>
+        <Text style={{ color: palette.textMuted }}>{` · ${place}`}</Text>
+      </Text>
+      <Text style={[styles.pickupChange, { color: palette.text }]}>{h.change}</Text>
+      <Icon name="chevron" color={palette.text} size={16} />
+    </Pressable>
+  );
+}
+
+/** Carrousel « La carte » : une vignette par catégorie, ouvre la carte sur cette catégorie. */
+function Categories({
+  restaurantId,
+  categories,
+}: {
+  restaurantId: string;
+  categories: readonly CategoryTile[];
+}) {
+  const { palette, style } = useTenant();
+  return (
+    <View style={styles.section}>
+      <SectionHeader
+        title={h.menuTitle}
+        action={h.seeAll}
+        onAction={() =>
+          router.navigate({ pathname: '/r/[restaurantId]', params: { restaurantId } })
+        }
+      />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.scroller}
+        contentContainerStyle={styles.carousel}
+      >
+        {categories.map((c) => (
+          <Pressable
+            key={c.id}
+            accessibilityRole="link"
+            accessibilityLabel={h.category(c.name)}
+            onPress={() =>
+              router.navigate({
+                pathname: '/r/[restaurantId]',
+                params: { restaurantId, category: c.id },
+              })
+            }
+            style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+          >
+            <Card style={styles.category}>
+              <View style={[styles.categoryPhoto, { backgroundColor: palette.background }]}>
+                {c.imageUrl ? (
+                  <Image
+                    source={{ uri: c.imageUrl }}
+                    style={styles.categoryImage}
+                    contentFit="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                ) : (
+                  <Icon name="burger" color={palette.textMuted} size={36} />
+                )}
+              </View>
+              <Text
+                style={[styles.categoryName, strongText(style), { color: palette.text }]}
+                numberOfLines={2}
+              >
+                {c.name}
+              </Text>
+            </Card>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/**
+ * Bloc à la une, pleine largeur, sur la couleur de l'enseigne : nom du produit en très grand, son
+ * prix et sa photo posée directement sur la couleur ; sans photo, le nom de l'enseigne.
  */
 function Hero({ product }: { product: ProductDto | null }) {
   const { config, palette, style } = useTenant();
   const title = product?.name ?? config.tenant.name;
-  const long = title.length > 18;
+  const long = title.length > 16;
   return (
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={product ? messages.home.hero(product.name) : messages.home.order}
+        accessibilityLabel={product ? h.hero(product.name) : h.order}
         onPress={goOrder}
         style={[styles.hero, { backgroundColor: palette.primary }]}
       >
@@ -212,13 +352,13 @@ function Hero({ product }: { product: ProductDto | null }) {
             long ? styles.heroTitleLong : null,
             { color: palette.onPrimary },
           ]}
-          numberOfLines={3}
+          numberOfLines={2}
         >
           {title}
         </Text>
         {product ? (
           <View style={[styles.heroPrice, { backgroundColor: palette.text }]}>
-            <Text style={[styles.heroPriceText, displayText(style), { color: palette.primary }]}>
+            <Text style={[styles.heroPriceText, displayText(style), { color: onInk(palette) }]}>
               {formatPrice(product.priceCents)}
             </Text>
           </View>
@@ -227,14 +367,12 @@ function Hero({ product }: { product: ProductDto | null }) {
           <Text style={[styles.tagline, { color: palette.onPrimary }]}>{config.theme.tagline}</Text>
         ) : null}
         {product?.imageUrl ? (
-          <View style={[styles.heroPhotoBox, { backgroundColor: cardBackground(palette) }]}>
-            <Image
-              source={{ uri: product.imageUrl }}
-              style={styles.heroPhoto}
-              contentFit="contain"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={{ uri: product.imageUrl }}
+            style={styles.heroPhoto}
+            contentFit="contain"
+            accessibilityIgnoresInvertColors
+          />
         ) : null}
       </Pressable>
       <CheckerBand />
@@ -244,37 +382,53 @@ function Hero({ product }: { product: ProductDto | null }) {
 
 const styles = StyleSheet.create({
   page: { paddingBottom: space.xxl },
+  flex: { flex: 1 },
   header: {
+    alignItems: 'center',
     paddingHorizontal: space.lg,
     paddingBottom: space.sm,
-    gap: space.xs,
   },
-  headerLogo: { alignItems: 'flex-start' },
   headerName: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  brandName: { fontSize: 24, lineHeight: 30 },
+  brandName: { fontSize: 18 },
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    minHeight: 44,
+  },
+  stripClub: { fontSize: 14, fontWeight: '800' },
+  stripText: { fontSize: 14, fontWeight: '700' },
+  stripPoints: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  stripHello: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
+  pickup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  pickupText: { flex: 1, fontSize: 14 },
+  pickupMode: { fontWeight: '800' },
+  pickupChange: { fontSize: 14, fontWeight: '800' },
   hero: {
+    alignItems: 'center',
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
-    paddingBottom: space.xl,
-    gap: space.md,
+    paddingBottom: space.md,
+    gap: space.sm,
   },
-  heroTitle: { fontSize: 64, lineHeight: 70, textAlign: 'center' },
+  heroTitle: { fontSize: 56, lineHeight: 62, textAlign: 'center' },
+  heroTitleLong: { fontSize: 42, lineHeight: 48 },
   heroPrice: {
-    alignSelf: 'center',
     borderRadius: radius.pill,
     paddingHorizontal: space.lg,
-    paddingVertical: space.xs,
+    paddingVertical: 2,
   },
-  heroPriceText: { fontSize: 28, lineHeight: 34 },
-  heroTitleLong: { fontSize: 50, lineHeight: 56 },
+  heroPriceText: { fontSize: 24, lineHeight: 32 },
   tagline: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
-  heroPhotoBox: {
-    height: 240,
-    borderRadius: radius.lg,
-    padding: space.md,
-    overflow: 'hidden',
-  },
-  heroPhoto: { width: '100%', height: '100%' },
+  heroPhoto: { width: '100%', height: 210 },
   content: {
     padding: space.lg,
     gap: space.lg,
@@ -282,11 +436,24 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  orderButton: { minHeight: 60 },
+  orderButton: { minHeight: 56 },
   farewell: { padding: 14 },
   farewellInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  hello: { fontSize: 18, lineHeight: 24, marginTop: space.sm },
   link: { minHeight: 44, justifyContent: 'center' },
+  section: { gap: space.sm },
+  // Le carrousel déborde des marges de la page pour montrer qu'il défile.
+  scroller: { marginHorizontal: -space.lg },
+  carousel: { gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.xs },
+  category: { width: 124, padding: space.sm, gap: space.sm },
+  categoryPhoto: {
+    height: 96,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  categoryImage: { width: '92%', height: '92%' },
+  categoryName: { fontSize: 14, lineHeight: 18, paddingHorizontal: 2, paddingBottom: 2 },
   grid: { flexDirection: 'row', gap: space.md },
   tilePress: { flex: 1 },
   tile: { flex: 1, padding: space.sm, gap: space.sm },
