@@ -130,9 +130,23 @@ const catalogBody = z.object({
   revision: z.union([z.number(), z.string()]).transform(String).optional(),
   installed_at: isoDate.nullable().optional().catch(null),
 });
+/** Statuts reçus sur l'URL des commandes : caisse (§8.4) puis KDS (extension proposée). */
+export const SPLASH360_ORDER_STATUSES = [
+  'paid',
+  'cancelled',
+  'accepted',
+  'preparing',
+  'ready',
+  'out_for_delivery',
+  'picked_up',
+] as const;
+export type Splash360OrderStatus = (typeof SPLASH360_ORDER_STATUSES)[number];
+
 const orderBody = z.object({
   order_id: z.string().min(1).max(100),
-  status: z.enum(['paid', 'cancelled']),
+  // `paid` / `cancelled` : guide Splash360 (§8.4). Les statuts du KDS sont l'extension demandée
+  // à Splash360 le 29/11 (docs/api-splash360/webhooks-statuts-kds.md), acceptés dès maintenant.
+  status: z.enum(SPLASH360_ORDER_STATUSES),
   amount: z.number().finite().min(0).nullable().optional().catch(null),
   occurred_at: isoDate.nullable().optional().catch(null),
   reason: z.string().max(500).nullable().optional().catch(null),
@@ -170,7 +184,7 @@ export type Splash360WebhookPayload =
       readonly event: 'orders';
       /** Référence Splash360 de la commande : le ticket reçu au dépôt (`pos_ticket_id`). */
       readonly ticketId: string;
-      readonly status: 'paid' | 'cancelled';
+      readonly status: Splash360OrderStatus;
       readonly amountCents: number | null;
       readonly occurredAt: Date | null;
       readonly reason: string | null;

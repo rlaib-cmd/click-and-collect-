@@ -87,6 +87,13 @@ export default function AccountScreen() {
             subtitle: t.paymentsHint,
             href: '/moyens-de-paiement',
           },
+          // Offres par SMS et e-mail, documents acceptés (RGPD, ADR 0032).
+          {
+            icon: 'lock',
+            title: messages.consents.menuTitle,
+            subtitle: messages.consents.menuHint,
+            href: '/mes-preferences',
+          },
         ] as const)
       : []),
     { icon: 'help', title: t.info, subtitle: t.infoHint, href: '/legal' },

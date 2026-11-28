@@ -1,16 +1,16 @@
 import { formatFrenchPhone, normalizeOtpIdentifier, type OtpChannel } from '@splash360/core';
 import { messages } from '@splash360/i18n';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiRequestError } from '@/api/client';
+import { NO_CHOICES, signupConsentPayload } from '@/loyalty/consents';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { useTenant } from '@/tenant/TenantProvider';
 import { titleStyle } from './brand';
+import { SignupConsents } from './SignupConsents';
 import { PrimaryButton } from './ui';
 
 const t = messages.otp;
-const tl = messages.loyalty;
 
 /** « Continuer avec Google » : emplacement prêt, affiché quand le projet Google sera créé. */
 const GOOGLE_LOGIN = process.env.EXPO_PUBLIC_GOOGLE_LOGIN === '1';
@@ -51,7 +51,7 @@ export function OtpLogin({ onDemoLogin }: { onDemoLogin?: (() => void) | undefin
   const [channel, setChannel] = useState<OtpChannel>('sms');
   const [raw, setRaw] = useState('');
   const [code, setCode] = useState('');
-  const [terms, setTerms] = useState(false);
+  const [choices, setChoices] = useState(NO_CHOICES);
   const [step, setStep] = useState<Step>({ kind: 'identifier' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,8 +109,10 @@ export function OtpLogin({ onDemoLogin }: { onDemoLogin?: (() => void) | undefin
     }
   };
 
+  const consents = signupConsentPayload(choices);
+
   const create = async () => {
-    if (step.kind !== 'name') return;
+    if (step.kind !== 'name' || !consents) return;
     setBusy(true);
     setError(null);
     try {
@@ -118,7 +120,7 @@ export function OtpLogin({ onDemoLogin }: { onDemoLogin?: (() => void) | undefin
         channel,
         identifier: step.identifier,
         code: step.code,
-        acceptedTerms: true,
+        ...consents,
       });
     } catch (e) {
       setError(errorText(e));
@@ -280,18 +282,15 @@ export function OtpLogin({ onDemoLogin }: { onDemoLogin?: (() => void) | undefin
           <Text style={[styles.center, { color: palette.textMuted, fontSize: 15 }]}>
             {t.nameIntro}
           </Text>
-          <View style={styles.toggle}>
-            <Switch value={terms} onValueChange={setTerms} accessibilityLabel={tl.terms} />
-            <Text style={{ color: palette.text, flex: 1 }}>{tl.terms}</Text>
-          </View>
-          <Pressable accessibilityRole="link" onPress={() => router.push('/legal')}>
-            <Text style={{ color: palette.accent, textDecorationLine: 'underline' }}>
-              {tl.legal}
+          <SignupConsents value={choices} onChange={setChoices} />
+          {!consents ? (
+            <Text style={[styles.center, { color: palette.textMuted, fontSize: 13 }]}>
+              {messages.consents.missing}
             </Text>
-          </Pressable>
+          ) : null}
           <PrimaryButton
             label={t.create(welcome)}
-            disabled={busy || !terms}
+            disabled={busy || !consents}
             onPress={() => void create()}
           />
         </>
@@ -322,6 +321,5 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, paddingHorizontal: 14, minHeight: 48, fontSize: 16 },
   code: { fontSize: 28, letterSpacing: 10, textAlign: 'center', fontWeight: '800' },
   link: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   google: { minHeight: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

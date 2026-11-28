@@ -51,7 +51,14 @@ export interface PosTicketOrder {
 }
 
 /** Événements de l'historique posés par les webhooks Splash360 (lot 23). */
-export type PosEventStatus = 'pos_paid' | 'pos_cancelled';
+export type PosEventStatus =
+  | 'pos_paid'
+  | 'pos_cancelled'
+  | 'pos_accepted'
+  | 'pos_preparing'
+  | 'pos_ready'
+  | 'pos_out_for_delivery'
+  | 'pos_picked_up';
 export interface PosEventDetail {
   readonly reason: string | null;
   readonly occurredAt: string | null;

@@ -4,7 +4,7 @@ import {
   createMemoryDemoLoyaltyStore,
   type LoyaltyProgram,
 } from '@splash360/api-loyalty';
-import { parseWebhookSecrets, signWebhook } from '@splash360/api-menu';
+import { type Splash360OrderStatus, parseWebhookSecrets, signWebhook } from '@splash360/api-menu';
 import {
   apiErrorSchema,
   loyaltySessionSchema,
@@ -412,7 +412,7 @@ async function placeOnline(s: Setup) {
 
 const orderEvent = (
   ticketId: string,
-  status: 'paid' | 'cancelled',
+  status: Splash360OrderStatus,
   reason: string | null = null,
 ) => ({
   order_id: ticketId,
@@ -513,6 +513,54 @@ describe('webhooks Splash360 : encaissement et annulation en caisse', () => {
     await s.settle();
     expect(stored.status).toBe('confirmed');
     expect(s.store.receipts.at(-1)).toMatchObject({ outcome: 'unknown_order' });
+  });
+});
+
+describe('webhooks Splash360 : statuts du KDS (extension demandée à Splash360)', () => {
+  it('sur place : acceptée, en préparation, prête suivies ; « récupérée » attend l’encaissement', async () => {
+    const s = await setup();
+    const { stored, ticketId } = await placeOnSite(s);
+    const pushesBefore = s.notifications.pushes.length + s.notifications.emails.length;
+    for (const status of ['accepted', 'preparing', 'ready'] as const) {
+      await send(s, 'orders', orderEvent(ticketId, status));
+      await s.settle();
+      expect(stored.status).toBe(status);
+    }
+    expect(s.notifications.pushes.length + s.notifications.emails.length).toBeGreaterThan(
+      pushesBefore,
+    );
+    // Récupérée sans encaissement : la commande reste prête, les points ne sont pas acquis.
+    await send(s, 'orders', orderEvent(ticketId, 'picked_up'));
+    await s.settle();
+    expect(stored.status).toBe('ready');
+    expect(stored.loyaltySettled).toBeFalsy();
+    expect(s.store.receipts.at(-1)).toMatchObject({ outcome: 'ignored' });
+    await send(s, 'orders', orderEvent(ticketId, 'paid'));
+    await s.settle();
+    expect(stored.status).toBe('completed');
+    expect(stored.loyaltySettled).toBe(true);
+  });
+
+  it('payée en ligne : « prête » directement, puis « récupérée » termine ; jamais en arrière', async () => {
+    const s = await setup();
+    const { stored, ticketId } = await placeOnline(s);
+    await send(s, 'orders', orderEvent(ticketId, 'ready'));
+    await s.settle();
+    expect(stored.status).toBe('ready');
+    await send(s, 'orders', orderEvent(ticketId, 'preparing'));
+    await s.settle();
+    expect(stored.status).toBe('ready');
+    expect(s.store.receipts.at(-1)).toMatchObject({ outcome: 'ignored' });
+    await send(s, 'orders', orderEvent(ticketId, 'picked_up'));
+    await s.settle();
+    expect(stored.status).toBe('completed');
+    expect(stored.events.filter((e) => e.actor === 'caisse').map((e) => e.status)).toEqual([
+      'pos_ready',
+      'ready',
+      'pos_preparing',
+      'pos_picked_up',
+      'completed',
+    ]);
   });
 });
 

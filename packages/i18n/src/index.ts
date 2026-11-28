@@ -227,9 +227,58 @@ export const fr = {
       'Paiement sécurisé par Stripe. Vos données de carte ne transitent pas par nos serveurs.',
   },
   legal: {
-    title: 'Conditions générales de vente et mentions légales',
+    title: 'Informations légales',
     pending: (name: string) =>
       `Les conditions générales de vente et les mentions légales de ${name} seront affichées ici.`,
+    /** Sections ouvertes par les liens des cases à cocher (ADR 0032). */
+    sections: {
+      terms: 'Conditions générales d’utilisation et de vente, mentions légales',
+      loyalty: 'Règlement du programme de fidélité',
+      privacy: 'Politique de confidentialité',
+    },
+    version: (date: string) => `Version du ${date}`,
+    // À compléter : textes définitifs à fournir par l'enseigne (documents juridiques en attente).
+    loyaltyPending: (name: string) =>
+      `Le règlement du programme de fidélité de ${name} sera affiché ici.`,
+    privacyPending: (name: string) =>
+      `La politique de confidentialité de ${name} sera affichée ici.`,
+  },
+  /** Consentements RGPD de l'inscription et préférences de communication (ADR 0032). */
+  consents: {
+    terms: 'J’accepte les conditions générales d’utilisation et de vente',
+    termsLink: 'Lire les conditions générales d’utilisation et de vente',
+    loyaltyRules: 'J’accepte le règlement du programme de fidélité',
+    loyaltyRulesLink: 'Lire le règlement du programme de fidélité',
+    age: 'J’ai 15 ans ou plus',
+    read: 'Lire',
+    required: 'Obligatoire',
+    privacy: (brand: string) =>
+      `Tes données sont traitées par ${brand} pour gérer ton compte, tes commandes et ta fidélité. Tu peux y accéder, les rectifier ou les supprimer à tout moment depuis ton compte.`,
+    privacyLink: 'En savoir plus : politique de confidentialité',
+    optional: 'Facultatif',
+    marketingSms: (brand: string) =>
+      `Je veux recevoir les offres et promotions de ${brand} par SMS`,
+    marketingEmail: (brand: string) =>
+      `Je veux recevoir les offres et promotions de ${brand} par e-mail`,
+    marketingHint: 'Tu peux changer d’avis à tout moment dans Compte → Mes préférences.',
+    missing: 'Coche les cases obligatoires pour créer ton compte.',
+    menuTitle: 'Mes préférences',
+    menuHint: 'Offres par SMS et e-mail, conditions acceptées',
+    title: 'Mes préférences',
+    communications: 'Communications',
+    communicationsIntro: (brand: string) =>
+      `Choisis si ${brand} peut t’envoyer ses offres et promotions. Tu peux changer d’avis à tout moment.`,
+    sms: 'Offres et promotions par SMS',
+    email: 'Offres et promotions par e-mail',
+    pushHint: 'Les notifications se règlent dans les réglages du téléphone.',
+    documents: 'Documents acceptés',
+    termsAcceptedOn: (date: string) => `Conditions générales acceptées le ${date}`,
+    loyaltyRulesAcceptedOn: (date: string) =>
+      `Règlement du programme de fidélité accepté le ${date}`,
+    notRecorded: 'Date d’acceptation non enregistrée (compte créé avant cette version).',
+    saved: 'Préférence enregistrée.',
+    error: 'Enregistrement impossible, réessaie.',
+    loadError: 'Préférences indisponibles pour le moment.',
   },
   pay: {
     choose: 'Comment veux-tu payer ?',
@@ -594,7 +643,6 @@ export const fr = {
     name: 'Prénom',
     email: 'E-mail',
     phone: 'Téléphone (facultatif)',
-    terms: 'J’accepte le règlement du club et les conditions générales',
     submitJoin: 'Créer mon compte',
     haveAccount: 'Déjà membre ? Se connecter',
     login: 'Se connecter',
@@ -605,7 +653,6 @@ export const fr = {
     demoNotice: 'Version de démonstration : la connexion se fait par e-mail, sans code.',
     logout: 'Se déconnecter',
     account: 'Mon compte',
-    legal: 'Conditions générales et mentions légales',
     noClub: 'Pas de club fidélité pour le moment.',
     myOrders: 'Commander maintenant',
     useReward: 'Tes récompenses',

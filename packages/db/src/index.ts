@@ -17,3 +17,4 @@ export * from './pos-sales';
 export * from './loyalty-youfid';
 export * from './proximity';
 export * from './splash360-webhooks';
+export * from './member-consents';

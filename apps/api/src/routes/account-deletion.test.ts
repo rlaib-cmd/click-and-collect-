@@ -7,6 +7,7 @@ import { DEFAULT_PROXIMITY_RULES } from '@splash360/core';
 import { loyaltyProgramSchema, loyaltySessionSchema } from '@splash360/contracts';
 import {
   createMemoryAmbassadorStore,
+  createMemoryMemberConsentStore,
   createMemoryProximityStore,
   createMemoryStripeCustomerStore,
   ERASED_MEMBER,
@@ -38,7 +39,9 @@ function setup(options: { rateLimit?: number } = {}) {
   });
   const cards = createFakeCardGateway();
   const customers = createMemoryStripeCustomerStore();
+  const consents = createMemoryMemberConsentStore(() => NOON);
   const s = testSetup({
+    memberConsents: consents,
     loyalty,
     loyaltyDemoLogin: true,
     proximity: proximity.store,
@@ -48,7 +51,7 @@ function setup(options: { rateLimit?: number } = {}) {
     now: () => NOON,
     ...(options.rateLimit ? { rateLimits: { orders: options.rateLimit, reads: 1000 } } : {}),
   });
-  return { ...s, proximity, ambassador, cards, customers };
+  return { ...s, proximity, ambassador, cards, customers, consents };
 }
 type Setup = ReturnType<typeof setup>;
 
@@ -164,9 +167,19 @@ describe('supprimer mon compte (ADR 0028)', () => {
         actorEmail: 'client',
         action: 'loyalty.member.delete',
         target: m.id,
-        detail: { cardsDetached: 1, ambassadorEntriesDeleted: 1, ambassadorEntriesAnonymised: 1 },
+        detail: {
+          cardsDetached: 1,
+          ambassadorEntriesDeleted: 1,
+          ambassadorEntriesAnonymised: 1,
+          consentsAnonymised: 4,
+        },
       }),
     ]);
+    // Consentements (ADR 0032) : preuve gardée, anonymisée ; ceux de l'autre membre intacts.
+    const kept = s.consents.rows().filter((r) => r.memberId !== other.id);
+    expect(kept).toHaveLength(4);
+    expect(kept.every((r) => r.memberId === ERASED_MEMBER)).toBe(true);
+    expect(s.consents.rows().filter((r) => r.memberId === other.id)).toHaveLength(4);
     // Programme de démonstration : pas d'effacement chez un partenaire.
     const program = loyaltyProgramSchema.parse(
       await (await call(s, 'GET', '/loyalty/program', null)).json(),
