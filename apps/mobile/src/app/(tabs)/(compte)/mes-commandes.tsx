@@ -60,7 +60,7 @@ export default function MyOrdersScreen() {
           note: i.note,
         })),
         setup: { ...cart.setup, time: { kind: 'asap' } },
-        reward: null,
+        rewards: [],
       },
     });
     router.navigate('/cart');

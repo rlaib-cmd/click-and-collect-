@@ -36,7 +36,11 @@ export interface CartState {
   readonly restaurantId: string | null;
   readonly lines: readonly CartLine[];
   readonly setup: OrderSetup;
-  readonly reward: CartReward | null;
+  /**
+   * Cadeaux choisis (lot 28) : plusieurs paliers, le même palier plusieurs fois ; un article du
+   * panier par cadeau. Les points sont recontrôlés par le serveur.
+   */
+  readonly rewards: readonly CartReward[];
 }
 
 export type CartAction =
@@ -52,14 +56,18 @@ export type CartAction =
   | { readonly type: 'remove'; readonly key: string }
   | { readonly type: 'clear' }
   | { readonly type: 'setup'; readonly restaurantId: string; readonly setup: Partial<OrderSetup> }
-  | { readonly type: 'setReward'; readonly reward: CartReward | null }
+  /** Ajoute un cadeau (le produit offert est déjà au panier). */
+  | { readonly type: 'addReward'; readonly reward: CartReward }
+  /** Retire un cadeau, par sa position dans la liste. */
+  | { readonly type: 'removeReward'; readonly index: number }
+  | { readonly type: 'clearRewards' }
   | { readonly type: 'restore'; readonly state: CartState };
 
 export const EMPTY_CART: CartState = {
   restaurantId: null,
   lines: [],
   setup: DEFAULT_SETUP,
-  reward: null,
+  rewards: [],
 };
 export const MAX_LINE_QUANTITY = 99;
 
@@ -102,7 +110,7 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
         restaurantId: action.restaurantId,
         lines: sameRestaurant ? state.lines : [],
         setup: { ...state.setup, ...action.setup },
-        reward: sameRestaurant ? state.reward : null,
+        rewards: sameRestaurant ? state.rewards : [],
       };
     }
     case 'setQuantity': {
@@ -111,14 +119,18 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
         quantity === 0
           ? state.lines.filter((l) => l.key !== action.key)
           : state.lines.map((l) => (l.key === action.key ? { ...l, quantity } : l));
-      return { ...state, lines, reward: keepReward(state.reward, lines) };
+      return { ...state, lines, rewards: keepRewards(state.rewards, lines) };
     }
     case 'remove': {
       const lines = state.lines.filter((l) => l.key !== action.key);
-      return { ...state, lines, reward: keepReward(state.reward, lines) };
+      return { ...state, lines, rewards: keepRewards(state.rewards, lines) };
     }
-    case 'setReward':
-      return { ...state, reward: action.reward };
+    case 'addReward':
+      return { ...state, rewards: keepRewards([...state.rewards, action.reward], state.lines) };
+    case 'removeReward':
+      return { ...state, rewards: state.rewards.filter((_, i) => i !== action.index) };
+    case 'clearRewards':
+      return { ...state, rewards: [] };
     case 'clear':
       return { ...EMPTY_CART, setup: state.setup };
     case 'restore':
@@ -126,9 +138,34 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
   }
 }
 
-/** Un cadeau dont le produit a quitté le panier n'est plus appliqué. */
-function keepReward(reward: CartReward | null, lines: readonly CartLine[]): CartReward | null {
-  return reward && lines.some((l) => l.productId === reward.productId) ? reward : null;
+/** Articles d'un produit au panier (toutes options confondues). */
+export function unitsOf(
+  lines: readonly Pick<CartLine, 'productId' | 'quantity'>[],
+  productId: string,
+) {
+  return lines.reduce((n, l) => (l.productId === productId ? n + l.quantity : n), 0);
+}
+
+/** Cadeaux par produit offert : un cadeau prend un article du panier. */
+export function giftsOn(rewards: readonly CartReward[], productId: string): number {
+  return rewards.filter((r) => r.productId === productId).length;
+}
+
+/**
+ * Cadeaux encore applicables : un cadeau dont l'article a quitté le panier tombe (les plus
+ * récents d'abord quand un produit a moins d'articles que de cadeaux).
+ */
+function keepRewards(
+  rewards: readonly CartReward[],
+  lines: readonly CartLine[],
+): readonly CartReward[] {
+  const left = new Map<string, number>();
+  return rewards.filter((r) => {
+    const free = left.get(r.productId) ?? unitsOf(lines, r.productId);
+    if (free <= 0) return false;
+    left.set(r.productId, free - 1);
+    return true;
+  });
 }
 
 export function itemCount(state: CartState): number {
@@ -169,19 +206,27 @@ export function parseStoredCart(raw: string | null): CartState {
         // Un créneau planifié déjà passé retombe sur « dès que possible ».
         time: timeStillValid ? time.data : { kind: 'asap' },
       },
-      reward: parseReward((data as { reward?: unknown }).reward),
+      rewards: parseRewards(data as { rewards?: unknown; reward?: unknown }, lines),
     };
   } catch {
     return EMPTY_CART;
   }
 }
 
-function parseReward(raw: unknown): CartReward | null {
-  if (typeof raw !== 'object' || raw === null) return null;
-  const r = raw as Partial<CartReward>;
-  return typeof r.rewardId === 'string' && typeof r.productId === 'string'
-    ? { rewardId: r.rewardId, productId: r.productId }
-    : null;
+/** Cadeaux sauvegardés ; un panier d'avant le lot 28 garde son cadeau unique. */
+function parseRewards(
+  data: { rewards?: unknown; reward?: unknown },
+  lines: readonly CartLine[],
+): readonly CartReward[] {
+  const raw = Array.isArray(data.rewards) ? (data.rewards as unknown[]) : [data.reward];
+  const list = raw.flatMap((r): CartReward[] => {
+    if (typeof r !== 'object' || r === null) return [];
+    const v = r as Partial<CartReward>;
+    return typeof v.rewardId === 'string' && typeof v.productId === 'string'
+      ? [{ rewardId: v.rewardId, productId: v.productId }]
+      : [];
+  });
+  return keepRewards(list, lines);
 }
 
 /**
@@ -190,17 +235,6 @@ function parseReward(raw: unknown): CartReward | null {
  */
 export function reorderCart(snapshot: CartState): CartState | null {
   if (!snapshot.restaurantId || snapshot.lines.length === 0) return null;
-  // Le cadeau n'est pas reconduit : il dépend des points du moment.
-  return { ...snapshot, reward: null, setup: { ...snapshot.setup, time: { kind: 'asap' } } };
-}
-
-/**
- * Le cadeau choisi est seul au panier (une seule unité du produit offert, rien d'autre) :
- * il faut au moins un article payant pour l'utiliser. Le serveur recontrôle.
- */
-export function giftAlone(state: CartState): boolean {
-  const reward = state.reward;
-  if (!reward) return false;
-  const units = state.lines.reduce((n, l) => n + l.quantity, 0);
-  return units <= 1 && state.lines.every((l) => l.productId === reward.productId);
+  // Les cadeaux ne sont pas reconduits : ils dépendent des points du moment.
+  return { ...snapshot, rewards: [], setup: { ...snapshot.setup, time: { kind: 'asap' } } };
 }

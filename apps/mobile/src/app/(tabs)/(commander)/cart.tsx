@@ -43,17 +43,18 @@ export default function CartScreen() {
   const minimum =
     cart.setup.mode === 'delivery' ? (availability.data?.delivery?.minimumCents ?? 0) : 0;
   const missing = Math.max(0, minimum - subtotalCents);
-  // Cadeau fidélité retenu (lot 11) : rappel, et avertissement s'il n'y a rien de payant à côté.
-  const giftName = cart.reward
-    ? (lines.find((l) => l.product?.id === cart.reward?.productId)?.product?.name ?? null)
-    : null;
-  // Le cadeau compte pour une unité (calcul serveur) : « Offert » si c'est la seule.
-  const giftPrice = (productId: string, quantity: number, totalCents: number) =>
-    cart.reward?.productId === productId && quantity === 1
-      ? messages.gift.offered
-      : formatPrice(totalCents);
-  const onlyGift =
-    cart.reward !== null && cart.lines.every((l) => l.productId === cart.reward?.productId);
+  // Cadeaux fidélité retenus (lot 11, plusieurs depuis le lot 28) : un article offert chacun,
+  // réparti sur les lignes dans l'ordre du panier, comme le calcul du serveur.
+  const giftUnits = giftUnitsOf(
+    cart.rewards,
+    lines.map((l) => l.line),
+  );
+  const giftNames = cart.rewards.map(
+    (g) => lines.find((l) => l.product?.id === g.productId)?.product?.name ?? '',
+  );
+  // « Offert » quand tous les articles de la ligne sont des cadeaux.
+  const giftPrice = (index: number, quantity: number, totalCents: number) =>
+    (giftUnits[index] ?? 0) >= quantity ? messages.gift.offered : formatPrice(totalCents);
 
   return (
     <Screen>
@@ -68,7 +69,7 @@ export default function CartScreen() {
         >
           {messages.cart.title}
         </Text>
-        {lines.map(({ line, product, optionNames, totalCents }) => (
+        {lines.map(({ line, product, optionNames, totalCents }, index) => (
           <View
             key={line.key}
             style={[
@@ -125,29 +126,26 @@ export default function CartScreen() {
             </View>
             <View style={styles.priceCol}>
               <Text style={[styles.price, { color: palette.text }]}>
-                {product ? giftPrice(line.productId, line.quantity, totalCents) : ''}
+                {product ? giftPrice(index, line.quantity, totalCents) : ''}
               </Text>
-              {product && cart.reward?.productId === line.productId ? (
+              {product && (giftUnits[index] ?? 0) > 0 ? (
                 <Text style={{ color: palette.loyalty, fontWeight: '800', fontSize: 13 }}>
-                  {messages.gift.offeredOne(line.quantity)}
+                  {messages.gift.offeredUnits(giftUnits[index] ?? 0, line.quantity)}
                 </Text>
               ) : null}
             </View>
           </View>
         ))}
-        {giftName ? (
+        {giftNames.length > 0 ? (
           <View
             style={[styles.gift, { backgroundColor: palette.loyalty }]}
             accessibilityRole="alert"
           >
-            <Text style={{ color: palette.onLoyalty, fontWeight: '800' }}>
-              {messages.loyalty.giftInCart(giftName)}
-            </Text>
-            {onlyGift ? (
-              <Text style={{ color: palette.onLoyalty, fontSize: 13 }}>
-                {messages.checkout.issue.reward_needs_paid_items}
+            {giftNames.map((name, i) => (
+              <Text key={i} style={{ color: palette.onLoyalty, fontWeight: '800' }}>
+                {messages.loyalty.giftInCart(name)}
               </Text>
-            ) : null}
+            ))}
           </View>
         ) : null}
         <Pressable
@@ -253,3 +251,19 @@ const styles = StyleSheet.create({
   minimum: { marginTop: 12, fontSize: 15, fontWeight: '600' },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
 });
+
+/** Articles offerts par ligne affichée : une unité libre du produit par cadeau (lot 28). */
+function giftUnitsOf(
+  rewards: readonly { readonly productId: string }[],
+  lines: readonly { readonly productId: string; readonly quantity: number }[],
+): number[] {
+  const free = lines.map((l) => l.quantity);
+  const units = lines.map(() => 0);
+  for (const g of rewards) {
+    const i = lines.findIndex((l, j) => l.productId === g.productId && (free[j] ?? 0) > 0);
+    if (i < 0) continue;
+    free[i] = (free[i] ?? 0) - 1;
+    units[i] = (units[i] ?? 0) + 1;
+  }
+  return units;
+}

@@ -2,7 +2,7 @@ import type { LoyaltyRewardDto, ProductDto } from '@splash360/contracts';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { useMenu, useRestaurants } from '@/api/hooks';
-import type { CartAction, CartState } from '@/cart/cart';
+import { giftsOn, unitsOf, type CartAction, type CartState } from '@/cart/cart';
 import { rewardProducts } from './points';
 
 /**
@@ -39,7 +39,8 @@ export function needsChoice(product: ProductDto): boolean {
 
 /**
  * Pont « cadeau → carte » (lot 11) : ajoute le produit offert au panier et retient le cadeau,
- * ou ouvre la fiche produit en mode cadeau s'il faut choisir des options.
+ * ou ouvre la fiche produit en mode cadeau s'il faut choisir des options. Plusieurs cadeaux
+ * s'additionnent (lot 28) : un article par cadeau, ajouté s'il n'y en a pas assez.
  */
 export function takeReward(input: {
   readonly rewardId: string;
@@ -58,7 +59,10 @@ export function takeReward(input: {
     });
     return;
   }
-  if (!cart.lines.some((l) => l.productId === product.id) || cart.restaurantId !== restaurantId) {
+  const sameRestaurant = cart.restaurantId === restaurantId;
+  const units = sameRestaurant ? unitsOf(cart.lines, product.id) : 0;
+  const gifts = sameRestaurant ? giftsOn(cart.rewards, product.id) : 0;
+  if (units <= gifts) {
     dispatch({
       type: 'add',
       restaurantId,
@@ -68,6 +72,6 @@ export function takeReward(input: {
       note: null,
     });
   }
-  dispatch({ type: 'setReward', reward: { rewardId, productId: product.id } });
+  dispatch({ type: 'addReward', reward: { rewardId, productId: product.id } });
   if (then) router.navigate(then);
 }

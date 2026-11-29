@@ -44,7 +44,9 @@ export function RewardBanner({ restaurantId }: { restaurantId: string }) {
   const points = usablePoints(member);
   const highlight = tierHighlight(program.rewards, points);
   if (!highlight) return null;
-  const chosen = cart.reward ? catalog.products.get(cart.reward.productId) : undefined;
+  // Dernier cadeau choisi (plusieurs possibles depuis le lot 28, détaillés au récapitulatif).
+  const last = cart.rewards[cart.rewards.length - 1];
+  const chosen = last ? catalog.products.get(last.productId) : undefined;
 
   if (highlight.kind === 'next') {
     return (

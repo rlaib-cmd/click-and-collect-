@@ -144,11 +144,11 @@ export default function OrderScreen() {
               </Text>
               <View style={styles.price}>
                 <Text style={{ color: palette.text }}>
-                  {l.gift && l.quantity === 1 ? messages.gift.offered : formatPrice(l.totalCents)}
+                  {giftCount(l) >= l.quantity ? messages.gift.offered : formatPrice(l.totalCents)}
                 </Text>
-                {l.gift ? (
+                {giftCount(l) > 0 ? (
                   <Text style={{ color: palette.loyalty, fontWeight: '800', fontSize: 13 }}>
-                    {messages.gift.offeredOne(l.quantity)}
+                    {messages.gift.offeredUnits(giftCount(l), l.quantity)}
                   </Text>
                 ) : null}
               </View>
@@ -370,3 +370,8 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   total: { fontSize: 18, lineHeight: 24 },
 });
+
+/** Articles offerts de la ligne ; un ancien serveur ne donne que `gift` (un article). */
+function giftCount(line: { readonly gift: boolean; readonly giftUnits?: number }): number {
+  return line.giftUnits || (line.gift ? 1 : 0);
+}

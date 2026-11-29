@@ -1,5 +1,5 @@
 import { formatFrenchPhone } from '@splash360/core';
-import { customerSchema, type QuoteRequest } from '@splash360/contracts';
+import { customerSchema, type Quote, type QuoteRequest } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
@@ -10,7 +10,6 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiRequestError } from '@/api/client';
 import { useAvailability, usePlaceOrder, useQuote, useRestaurants } from '@/api/hooks';
-import { giftAlone } from '@/cart/cart';
 import { useCart } from '@/cart/CartProvider';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { Chip } from '@/components/Chip';
@@ -50,10 +49,9 @@ export default function CheckoutScreen() {
   const [idempotencyKey] = useState(() => Crypto.randomUUID());
   const place = usePlaceOrder();
   const loyalty = useLoyalty();
-  // Cadeau choisi (palier + produit), retenu dans le panier : il peut venir de l'écran Avantages.
-  const reward = cart.reward;
-  // Cadeau seul au panier : il reste dans le panier, mais n'est pas demandé au devis et bloque la commande.
-  const aloneGift = giftAlone(cart);
+  // Cadeaux choisis (palier + produit), retenus dans le panier : ils peuvent venir de l'écran
+  // Avantages. Plusieurs s'additionnent (lot 28) ; une commande entièrement offerte est permise.
+  const rewards = cart.rewards;
   // Code promo (lot 11) : contrôlé et calculé par le serveur au devis.
   const [promoCode, setPromoCode] = useState<string | null>(null);
   const [promoNotice, setPromoNotice] = useState<string | null>(null);
@@ -97,27 +95,27 @@ export default function CheckoutScreen() {
             loyalty: loyalty.memberToken
               ? {
                   memberToken: loyalty.memberToken,
-                  rewardId: aloneGift ? null : (reward?.rewardId ?? null),
-                  rewardProductId: aloneGift ? null : (reward?.productId ?? null),
+                  rewardId: null,
+                  rewards: rewards.map((r) => ({ rewardId: r.rewardId, productId: r.productId })),
                 }
               : null,
-            promoCode,
+            // Code promo et cadeaux ne se cumulent pas (lot 28) : le code attend sans cadeau.
+            promoCode: rewards.length > 0 ? null : promoCode,
           },
-    [cart, loyalty.memberToken, reward, aloneGift, promoCode],
+    [cart, loyalty.memberToken, rewards, promoCode],
   );
   const quote = useQuote(cart.restaurantId, request);
   const restaurants = useRestaurants();
   const restaurantName = restaurants.data?.find((r) => r.id === cart.restaurantId)?.name;
-  // Récompense refusée par le serveur (points, produit retiré) : on la retire et on recalcule.
+  // Cadeaux refusés par le serveur (points, produit retiré) : on les retire et on recalcule.
   const refusal =
-    reward !== null && quote.error instanceof ApiRequestError
+    rewards.length > 0 && quote.error instanceof ApiRequestError
       ? quote.error.issues.find((i) =>
           [
             'insufficient_points',
             'reward_product_missing',
             'reward_product_not_eligible',
             'unknown_reward',
-            'reward_needs_paid_items',
           ].includes(i.code),
         )?.code
       : undefined;
@@ -150,7 +148,7 @@ export default function CheckoutScreen() {
   }, [promoRefusal]);
   useEffect(() => {
     if (!refusal) return;
-    dispatch({ type: 'setReward', reward: null });
+    dispatch({ type: 'clearRewards' });
     setRewardNotice(
       (messages.checkout.issue as Record<string, string>)[refusal] ?? messages.checkout.issue.other,
     );
@@ -170,17 +168,21 @@ export default function CheckoutScreen() {
   }
 
   const q = quote.data;
+  // Articles offerts par ligne, tels que le serveur les a appliqués.
+  const giftUnits = giftUnitsByLine(q);
   const payment = availability.data?.payment ?? { online: true, onSite: false };
+  // Commande entièrement offerte : rien à encaisser, le serveur la confirme sans paiement.
+  const free = q.totals.totalCents === 0;
   const method = chosenMethod ?? (!payment.online && payment.onSite ? 'on_site' : 'online');
-  const methodOk = method === 'online' ? payment.online : payment.onSite && loyalty.member !== null;
+  const methodOk =
+    free || (method === 'online' ? payment.online : payment.onSite && loyalty.member !== null);
   const customer = customerSchema.safeParse({ ...contact, marketingConsent: marketing });
   const missing = firstMissing({
     contact,
     terms,
-    needsMember: method === 'on_site' && loyalty.member === null,
-    giftAlone: aloneGift,
+    needsMember: !free && method === 'on_site' && loyalty.member === null,
   });
-  const canPay = customer.success && terms && methodOk && !aloneGift && !place.isPending;
+  const canPay = customer.success && terms && methodOk && !place.isPending;
   const placeError = place.error instanceof ApiRequestError ? place.error : null;
 
   const submit = () => {
@@ -193,7 +195,7 @@ export default function CheckoutScreen() {
         customer: customer.data,
         idempotencyKey,
         acceptedTerms: true,
-        paymentMethod: method,
+        paymentMethod: free ? 'on_site' : method,
       },
       {
         onSuccess: async (order) => {
@@ -249,15 +251,13 @@ export default function CheckoutScreen() {
               </Text>
               <View style={styles.price}>
                 <Text style={{ color: palette.text }}>
-                  {cart.reward?.productId === l.productId &&
-                  q.totals.discountCents > 0 &&
-                  l.quantity === 1
+                  {(giftUnits[i] ?? 0) >= l.quantity
                     ? messages.gift.offered
                     : formatPrice(l.totalCents)}
                 </Text>
-                {cart.reward?.productId === l.productId && q.totals.discountCents > 0 ? (
+                {(giftUnits[i] ?? 0) > 0 ? (
                   <Text style={{ color: palette.loyalty, fontWeight: '800', fontSize: 13 }}>
-                    {messages.gift.offeredOne(l.quantity)}
+                    {messages.gift.offeredUnits(giftUnits[i] ?? 0, l.quantity)}
                   </Text>
                 ) : null}
               </View>
@@ -311,7 +311,10 @@ export default function CheckoutScreen() {
 
         <PromoField
           applied={q.promoCode}
-          notice={promoNotice}
+          notice={
+            promoNotice ??
+            (rewards.length > 0 && promoCode ? messages.loyalty.noPromoWithGifts : null)
+          }
           onApply={(code) => {
             setPromoNotice(null);
             setPromoCode(code);
@@ -329,7 +332,11 @@ export default function CheckoutScreen() {
           <Text style={[styles.h2, titleStyle(brand), { color: palette.text }]}>
             {messages.pay.choose}
           </Text>
-          {payment.online || payment.onSite ? (
+          {free ? (
+            <Text style={{ color: palette.loyalty, fontWeight: '700' }}>
+              {messages.pay.freeHint}
+            </Text>
+          ) : payment.online || payment.onSite ? (
             <PaymentMethodCards
               online={payment.online}
               onSite={payment.onSite}
@@ -340,10 +347,10 @@ export default function CheckoutScreen() {
           ) : (
             <Text style={{ color: palette.accent }}>{messages.pay.onlineUnavailable}</Text>
           )}
-          {method === 'on_site' ? (
+          {!free && method === 'on_site' ? (
             <Text style={{ color: palette.textMuted }}>{messages.pay.onSiteHint}</Text>
           ) : null}
-          {method === 'on_site' && !loyalty.member ? (
+          {!free && method === 'on_site' && !loyalty.member ? (
             <Pressable accessibilityRole="link" onPress={() => router.navigate('/carte')}>
               <Text style={{ color: palette.accent, fontWeight: '700' }}>
                 {messages.pay.onSiteMembersOnly} →
@@ -406,9 +413,11 @@ export default function CheckoutScreen() {
         ) : null}
         <PrimaryButton
           label={
-            method === 'on_site'
-              ? messages.pay.placeOnSite(formatPrice(q.totals.totalCents))
-              : messages.checkout.pay(formatPrice(q.totals.totalCents))
+            free
+              ? messages.pay.placeFree
+              : method === 'on_site'
+                ? messages.pay.placeOnSite(formatPrice(q.totals.totalCents))
+                : messages.checkout.pay(formatPrice(q.totals.totalCents))
           }
           disabled={!canPay}
           onPress={submit}
@@ -458,8 +467,13 @@ function Rewards({
       </Pressable>
     );
   }
-  const usable = usablePoints(member);
-  const selected = cart.reward;
+  // Points encore libres une fois les cadeaux choisis déduits (lot 28) ; le serveur recontrôle.
+  const chosenPoints = cart.rewards.reduce(
+    (sum, g) => sum + (program.rewards.find((r) => r.id === g.rewardId)?.costPoints ?? 0),
+    0,
+  );
+  const left = Math.max(0, usablePoints(member) - chosenPoints);
+  const productName = (id: string) => catalog.products.get(id)?.name ?? '';
   return (
     <View
       style={[
@@ -481,12 +495,47 @@ function Rewards({
           {messages.loyalty.reserved(member.reservedPoints)}
         </Text>
       ) : null}
+      {cart.rewards.length > 0 ? (
+        <View style={styles.chosen}>
+          <Text style={{ color: palette.text, fontWeight: '800' }}>
+            {messages.loyalty.giftsChosen}
+          </Text>
+          {cart.rewards.map((g, index) => {
+            const tier = program.rewards.find((r) => r.id === g.rewardId);
+            const name = productName(g.productId);
+            return (
+              <View key={`${g.rewardId}-${g.productId}-${index}`} style={styles.chosenRow}>
+                <Text style={{ color: palette.text, flex: 1 }}>
+                  🎁 {messages.loyalty.giftLine(tier?.name ?? '', name, tier?.costPoints ?? 0)}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={messages.loyalty.giftRemoveLabel(name)}
+                  hitSlop={8}
+                  onPress={() => {
+                    onChange();
+                    dispatch({ type: 'removeReward', index });
+                  }}
+                >
+                  <Text style={{ color: palette.accent, fontWeight: '700' }}>
+                    {messages.loyalty.giftRemove}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
+          <Text style={{ color: palette.loyalty, fontWeight: '700' }}>
+            {messages.loyalty.pointsLeft(left)}
+          </Text>
+        </View>
+      ) : null}
       {[...program.rewards]
         .sort((x, y) => x.costPoints - y.costPoints)
         .map((r) => {
-          const missing = Math.max(0, r.costPoints - usable);
+          const missing = Math.max(0, r.costPoints - left);
           const unlocked = missing === 0;
-          const tierOn = selected?.rewardId === r.id;
+          const inTier = cart.rewards.filter((g) => g.rewardId === r.id);
+          const open = unlocked || inTier.length > 0;
           return (
             <View
               key={r.id}
@@ -494,42 +543,44 @@ function Rewards({
                 styles.reward,
                 {
                   borderRadius: radii.card,
-                  borderColor: unlocked ? palette.loyalty : palette.border,
-                  borderWidth: unlocked ? 2 : 1,
-                  backgroundColor: unlocked ? palette.background : 'transparent',
-                  opacity: unlocked ? 1 : 0.5,
+                  borderColor: open ? palette.loyalty : palette.border,
+                  borderWidth: open ? 2 : 1,
+                  backgroundColor: open ? palette.background : 'transparent',
+                  opacity: open ? 1 : 0.5,
                 },
               ]}
             >
               <Text style={{ color: palette.text, fontWeight: '800' }}>
                 {messages.loyalty.tierTitle(r.costPoints)} · {r.name}
               </Text>
-              {unlocked ? (
+              {open ? (
                 <>
                   <Text style={{ color: palette.loyalty, fontSize: 12, fontWeight: '700' }}>
-                    {messages.loyalty.giftPick}
+                    {unlocked
+                      ? messages.loyalty.giftPick
+                      : messages.loyalty.rewardTooExpensive(missing)}
                   </Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     <View style={styles.giftRow}>
                       {tierProducts(r, catalog).map((p) => {
-                        const on = tierOn && selected?.productId === p.id;
+                        const count = inTier.filter((g) => g.productId === p.id).length;
+                        const on = count > 0;
                         return (
                           <Pressable
                             key={p.id}
-                            accessibilityRole="radio"
-                            accessibilityState={{ checked: on }}
-                            accessibilityLabel={`${p.name}${on ? `, ${messages.loyalty.giftOffered}` : ''}`}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: on, disabled: !unlocked }}
+                            accessibilityLabel={`${p.name}${on ? `, ${messages.loyalty.giftCount(count)}` : ''}`}
+                            disabled={!unlocked}
                             onPress={() => {
                               onChange();
-                              if (on) dispatch({ type: 'setReward', reward: null });
-                              else
-                                takeReward({
-                                  rewardId: r.id,
-                                  product: p,
-                                  restaurantId: cart.restaurantId ?? catalog.restaurantId,
-                                  cart,
-                                  dispatch,
-                                });
+                              takeReward({
+                                rewardId: r.id,
+                                product: p,
+                                restaurantId: cart.restaurantId ?? catalog.restaurantId,
+                                cart,
+                                dispatch,
+                              });
                             }}
                             style={[
                               styles.gift,
@@ -537,6 +588,7 @@ function Rewards({
                                 borderRadius: radii.button,
                                 borderColor: palette.loyalty,
                                 backgroundColor: on ? palette.loyalty : palette.background,
+                                opacity: unlocked || on ? 1 : 0.5,
                               },
                             ]}
                           >
@@ -556,7 +608,7 @@ function Rewards({
                               }}
                             >
                               {p.name}
-                              {on ? ` ✓ ${messages.loyalty.giftOffered}` : ''}
+                              {on ? ` ${messages.loyalty.giftCount(count)}` : ''}
                             </Text>
                           </Pressable>
                         );
@@ -779,6 +831,8 @@ const styles = StyleSheet.create({
   rewardsHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   reward: { paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, gap: 6 },
   giftRow: { flexDirection: 'row', gap: 8 },
+  chosen: { gap: 6 },
+  chosenRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   promoRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   promoInput: { flex: 1, minWidth: 0, fontWeight: '700' },
   promoButton: {
@@ -834,4 +888,17 @@ function placeErrorText(error: ApiRequestError): string {
   return error.code === 'order_invalid'
     ? messages.checkout.issue.other
     : messages.tenant.networkError;
+}
+
+/** Articles offerts par ligne du devis : cadeaux appliqués par le serveur, dans l'ordre (lot 28). */
+function giftUnitsByLine(q: Quote): number[] {
+  const free = q.lines.map((l) => l.quantity);
+  const units = q.lines.map(() => 0);
+  for (const g of q.loyalty?.rewards ?? []) {
+    const line = q.lines.findIndex((l, i) => l.productId === g.productId && (free[i] ?? 0) > 0);
+    if (line < 0) continue;
+    free[line] = (free[line] ?? 0) - 1;
+    units[line] = (units[line] ?? 0) + 1;
+  }
+  return units;
 }

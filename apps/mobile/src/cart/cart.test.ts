@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   cartReducer,
   EMPTY_CART,
-  giftAlone,
+  giftsOn,
+  unitsOf,
   itemCount,
   parseStoredCart,
   reorderCart,
@@ -76,31 +77,67 @@ describe('panier', () => {
   });
 });
 
-describe('cadeau choisi (lot 11)', () => {
-  it('garde le cadeau tant que son produit est au panier', () => {
+describe('cadeaux choisis (lots 11 et 28)', () => {
+  const gift = (rewardId: string, productId: string) =>
+    ({ type: 'addReward', reward: { rewardId, productId } }) as const;
+
+  it('garde un cadeau tant que son produit est au panier', () => {
     let s = add(EMPTY_CART, 'frites');
-    s = cartReducer(s, { type: 'setReward', reward: { rewardId: 'rw-1', productId: 'frites' } });
+    s = cartReducer(s, gift('rw-1', 'frites'));
     s = add(s, 'burger');
-    expect(s.reward).toEqual({ rewardId: 'rw-1', productId: 'frites' });
+    expect(s.rewards).toEqual([{ rewardId: 'rw-1', productId: 'frites' }]);
     const key = s.lines.find((l) => l.productId === 'frites')?.key ?? '';
     s = cartReducer(s, { type: 'remove', key });
-    expect(s.reward).toBeNull();
+    expect(s.rewards).toEqual([]);
   });
 
-  it('relit le cadeau sauvegardé et ignore une valeur corrompue', () => {
-    let s = add(EMPTY_CART, 'frites');
-    s = cartReducer(s, { type: 'setReward', reward: { rewardId: 'rw-1', productId: 'frites' } });
-    expect(parseStoredCart(JSON.stringify(s)).reward).toEqual({
-      rewardId: 'rw-1',
-      productId: 'frites',
-    });
-    expect(parseStoredCart(JSON.stringify({ ...s, reward: { rewardId: 3 } })).reward).toBeNull();
+  it('additionne des cadeaux de paliers différents, un article chacun', () => {
+    let s = add(add(EMPTY_CART, 'frites'), 'menu');
+    s = cartReducer(s, gift('rw-side', 'frites'));
+    s = cartReducer(s, gift('rw-menu', 'menu'));
+    expect(s.rewards.map((r) => r.rewardId)).toEqual(['rw-side', 'rw-menu']);
+    // Un second cadeau sur les frites sans 2e article : refusé.
+    s = cartReducer(s, gift('rw-side', 'frites'));
+    expect(s.rewards).toHaveLength(2);
+    s = cartReducer(s, { type: 'removeReward', index: 0 });
+    expect(s.rewards).toEqual([{ rewardId: 'rw-menu', productId: 'menu' }]);
+    s = cartReducer(s, { type: 'clearRewards' });
+    expect(s.rewards).toEqual([]);
   });
 
-  it('ne reconduit pas le cadeau en recommandant', () => {
+  it('le même cadeau deux fois avec deux articles ; une quantité réduite retire le plus récent', () => {
+    let s = add(EMPTY_CART, 'menu');
+    const key = s.lines[0]?.key ?? '';
+    s = cartReducer(s, { type: 'setQuantity', key, quantity: 2 });
+    s = cartReducer(s, gift('rw-menu', 'menu'));
+    s = cartReducer(s, gift('rw-menu', 'menu'));
+    expect(s.rewards).toHaveLength(2);
+    expect(giftsOn(s.rewards, 'menu')).toBe(2);
+    expect(unitsOf(s.lines, 'menu')).toBe(2);
+    s = cartReducer(s, { type: 'setQuantity', key, quantity: 1 });
+    expect(s.rewards).toEqual([{ rewardId: 'rw-menu', productId: 'menu' }]);
+  });
+
+  it('relit les cadeaux sauvegardés, l’ancien cadeau unique, et ignore une valeur corrompue', () => {
     let s = add(EMPTY_CART, 'frites');
-    s = cartReducer(s, { type: 'setReward', reward: { rewardId: 'rw-1', productId: 'frites' } });
-    expect(reorderCart(s)?.reward).toBeNull();
+    s = cartReducer(s, gift('rw-1', 'frites'));
+    expect(parseStoredCart(JSON.stringify(s)).rewards).toEqual([
+      { rewardId: 'rw-1', productId: 'frites' },
+    ]);
+    const { rewards: _r, ...old } = s;
+    expect(
+      parseStoredCart(JSON.stringify({ ...old, reward: { rewardId: 'rw-1', productId: 'frites' } }))
+        .rewards,
+    ).toEqual([{ rewardId: 'rw-1', productId: 'frites' }]);
+    expect(parseStoredCart(JSON.stringify({ ...s, rewards: [{ rewardId: 3 }] })).rewards).toEqual(
+      [],
+    );
+  });
+
+  it('ne reconduit pas les cadeaux en recommandant', () => {
+    let s = add(EMPTY_CART, 'frites');
+    s = cartReducer(s, gift('rw-1', 'frites'));
+    expect(reorderCart(s)?.rewards).toEqual([]);
   });
 });
 
@@ -121,34 +158,11 @@ describe('commander comme la dernière fois', () => {
       restaurantId: 'r1',
       lines: [{ key: 'k', productId: 'bb-original', quantity: 2, optionIds: ['o1'], note: null }],
       setup: { mode: 'pickup', address: null, time: { kind: 'asap' } },
-      reward: null,
+      rewards: [],
     });
   });
 
   it('ignore un panier vide ou sans restaurant', () => {
     expect(reorderCart(EMPTY_CART)).toBeNull();
-  });
-});
-
-describe('giftAlone', () => {
-  const reward = { rewardId: 'rw', productId: 'frites' };
-  const line = (productId: string, quantity: number) => ({
-    key: productId,
-    productId,
-    quantity,
-    optionIds: [],
-    note: null,
-  });
-  it('signale un cadeau seul au panier', () => {
-    expect(giftAlone({ ...EMPTY_CART, reward, lines: [line('frites', 1)] })).toBe(true);
-  });
-  it('accepte le cadeau avec un autre article ou une 2e unité', () => {
-    expect(
-      giftAlone({ ...EMPTY_CART, reward, lines: [line('frites', 1), line('burger', 1)] }),
-    ).toBe(false);
-    expect(giftAlone({ ...EMPTY_CART, reward, lines: [line('frites', 2)] })).toBe(false);
-  });
-  it('ignore un panier sans cadeau', () => {
-    expect(giftAlone({ ...EMPTY_CART, lines: [line('frites', 1)] })).toBe(false);
   });
 });
