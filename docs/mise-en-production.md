@@ -181,6 +181,7 @@ fonction `api` qui les utilise) :
 | `20261130000000_loyalty_member_first_name.sql` | Prénom saisi gardé localement (YouFID, route 12) — **appliquée en production le 27/11** |
 | `20261201000000_loyalty_member_consents.sql` | Consentements RGPD du club (ADR 0032) — **appliquée en production le 29/11** |
 | `20261202000000_legal_documents.sql` | Documents légaux versionnés (lot 27, ADR 0033) — **appliquée en production le 29/11** |
+| `20261203000000_menu_photo_mirrors.sql` | Photos de la carte allégées (ADR 0034) — **appliquée en production le 29/11** |
 
 **2. Secrets de la fonction `api` en production** (Supabase → Edge Functions → Secrets ; jamais
 dans le dépôt ni par message) :
