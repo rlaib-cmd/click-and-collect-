@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkLogo, logoPath, MAX_LOGO_BYTES, sniffLogo } from './logo';
+import { checkLogo, logoPath, MAX_HERO_BYTES, MAX_LOGO_BYTES, sniffLogo } from './logo';
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
@@ -33,5 +33,16 @@ describe('logo téléversé', () => {
     expect(path).toMatch(/^tenant-a\/logo-[0-9a-f]{16}\.png$/);
     expect(logoPath('tenant-a', png, 'png')).toBe(path);
     expect(logoPath('tenant-a', jpeg, 'jpeg')).toMatch(/\.jpg$/);
+  });
+
+  it('visuel d’accueil : limite de 3 Mo et fichier « hero-… » (ADR 0035)', () => {
+    const heavy = new Uint8Array(MAX_LOGO_BYTES + 1);
+    heavy.set(jpeg);
+    expect(checkLogo(heavy)).toEqual({ ok: false, error: 'logo_too_large' });
+    expect(checkLogo(heavy, MAX_HERO_BYTES)).toEqual({ ok: true, format: 'jpeg' });
+    const tooHeavy = new Uint8Array(MAX_HERO_BYTES + 1);
+    tooHeavy.set(jpeg);
+    expect(checkLogo(tooHeavy, MAX_HERO_BYTES)).toEqual({ ok: false, error: 'logo_too_large' });
+    expect(logoPath('t1', jpeg, 'jpeg', 'hero')).toMatch(/^t1\/hero-[0-9a-f]{16}\.jpg$/);
   });
 });

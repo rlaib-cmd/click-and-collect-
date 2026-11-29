@@ -307,6 +307,9 @@ export const themePreviewLinkSchema = z.object({
 
 export const logoUploadResultSchema = z.object({ logoUrl: z.url() });
 
+/** Visuel d'accueil téléversé (ADR 0035) : adresse mise au brouillon. */
+export const heroUploadResultSchema = z.object({ heroImageUrl: z.url() });
+
 export const legalSchema = z.object({ text: z.string().max(50_000).nullable() });
 
 /** Publication d'un document légal (lot 27) : nouveau texte, nouvelle version. */

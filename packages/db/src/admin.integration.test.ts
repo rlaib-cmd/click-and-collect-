@@ -214,6 +214,7 @@ describe.skipIf(!url)('AdminStore Postgres', () => {
     expect(await admin.getTheme(tenantId)).toMatchObject({
       primaryColor: '#1F6FEB',
       loyaltyColor: null,
+      heroImageUrl: null,
       style: { header: 'plain', corners: 'rounded', uppercaseTitles: false, pattern: 'none' },
     });
     const style = {
@@ -229,6 +230,7 @@ describe.skipIf(!url)('AdminStore Postgres', () => {
       tagline: null,
       style,
       loyaltyColor: '#111111',
+      heroImageUrl: null,
     });
     expect(await admin.getTheme(tenantId)).toMatchObject({
       primaryColor: '#CF2028',
@@ -247,13 +249,22 @@ describe.skipIf(!url)('AdminStore Postgres', () => {
       tagline: 'Brouillon',
       style,
       loyaltyColor: null,
+      heroImageUrl: 'https://exemple.fr/affiche.jpg',
     };
     await admin.setThemeDraft(tenantId, draft);
     expect((await admin.getThemeDraft(tenantId))?.draft).toEqual(draft);
     expect((await admin.getTheme(tenantId))?.primaryColor).toBe('#CF2028');
     await admin.publishTheme(tenantId, draft);
     expect(await admin.getThemeDraft(tenantId)).toBeNull();
-    expect(await admin.getTheme(tenantId)).toMatchObject({ primaryColor: '#1D4ED8', mode: 'dark' });
+    expect(await admin.getTheme(tenantId)).toMatchObject({
+      primaryColor: '#1D4ED8',
+      mode: 'dark',
+      heroImageUrl: 'https://exemple.fr/affiche.jpg',
+    });
+    // Visuel d'accueil publié (ADR 0035) : lu par l'application.
+    expect((await createPostgresTenantStore(sql).findById(tenantId))?.theme?.heroImageUrl).toBe(
+      'https://exemple.fr/affiche.jpg',
+    );
     await admin.updateTheme(tenantId, {
       ...draft,
       primaryColor: '#CF2028',

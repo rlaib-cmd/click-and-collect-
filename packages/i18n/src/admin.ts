@@ -139,6 +139,17 @@ export const adminFr = {
     intro: 'Change ce que tu veux : l’aperçu à droite suit en direct.',
     introStrong: 'Tes clients ne voient rien tant que tu n’as pas publié.',
     stepLogo: 'Logo',
+    stepHero: 'Visuel d’accueil',
+    heroIntro:
+      'Une affiche de campagne en haut de l’accueil, à la place du produit à la une. Elle s’affiche telle quelle, sans texte ajouté par l’application.',
+    addHero: 'Ajouter un visuel',
+    replaceHero: 'Remplacer le visuel',
+    heroUploading: 'Envoi du visuel…',
+    removeHero: 'Retirer le visuel',
+    heroHint:
+      'Format portrait conseillé (4:5 ou 3:4, par exemple 1320 × 1718 px) · PNG, JPG ou WebP · 3 Mo maximum. Gardez le texte important au centre : le haut et le bas peuvent être rognés sur les petits écrans.',
+    heroEmpty: 'Aucun visuel : l’accueil montre le produit à la une.',
+    heroAlt: 'Visuel d’accueil',
     stepColors: 'Couleurs',
     stepStyle: 'Style',
     stepTexts: 'Textes',
@@ -398,6 +409,7 @@ export const adminFr = {
     cancel: 'Annuler',
     fields: {
       logoUrl: 'Logo',
+      heroImageUrl: 'Visuel d’accueil',
       primaryColor: 'Couleur principale',
       loyaltyColor: 'Couleur du club fidélité',
       mode: 'Thème clair ou sombre',

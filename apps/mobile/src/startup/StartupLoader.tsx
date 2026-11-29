@@ -41,7 +41,12 @@ const readStorage = (key: string) => AsyncStorage.getItem(key).catch(() => null)
  * Étapes du lancement, avec les clés de cache des écrans (ils lisent ensuite le cache) : restaurants
  * et cartes de l'accueil, club (et membre connecté), puis les photos que l'accueil montre d'abord.
  */
-function startupSteps(client: QueryClient, sub: string, logoUrl: string | null): StartupStep[] {
+function startupSteps(
+  client: QueryClient,
+  sub: string,
+  logoUrl: string | null,
+  heroImageUrl: string | null,
+): StartupStep[] {
   // Lancés tout de suite, en parallèle de la carte ; les erreurs sont traitées par chaque étape.
   const program = client.ensureQueryData(loyaltyProgramQuery(sub));
   program.catch(() => undefined);
@@ -88,6 +93,7 @@ function startupSteps(client: QueryClient, sub: string, logoUrl: string | null):
           id ? client.getQueryData(menuQuery(sub, id, mode).queryKey) : undefined;
         const club = client.getQueryData(loyaltyProgramQuery(sub).queryKey);
         const urls = startupImageUrls({
+          heroImageUrl,
           logoUrl,
           homeMenu: menu(targets?.home),
           featuredMenu: menu(targets?.featured),
@@ -114,6 +120,7 @@ export function StartupLoader() {
   const client = useQueryClient();
   const sub = config.tenant.subdomain;
   const logoUrl = config.theme.logoUrl ?? null;
+  const heroImageUrl = config.theme.heroImageUrl ?? null;
   const [state, setState] = useState<StartupProgress>({ step: 'menu', progress: 0 });
   const [visible, setVisible] = useState(true);
   const [opacity] = useState(() => new Animated.Value(1));
@@ -127,7 +134,7 @@ export function StartupLoader() {
   useEffect(() => {
     let active = true;
     void runStartup({
-      steps: startupSteps(client, sub, logoUrl),
+      steps: startupSteps(client, sub, logoUrl, heroImageUrl),
       onProgress: (p) => {
         if (active) setState(p);
       },
@@ -142,7 +149,7 @@ export function StartupLoader() {
     return () => {
       active = false;
     };
-  }, [client, sub, logoUrl, opacity]);
+  }, [client, sub, logoUrl, heroImageUrl, opacity]);
 
   useEffect(() => {
     Animated.timing(fill, {

@@ -456,6 +456,8 @@ export const fr = {
     order: 'Commander',
     restaurant: (name: string) => `Restaurant : ${name}. Changer de restaurant`,
     hero: (name: string) => `${name} : commander`,
+    /** Visuel d'accueil de l'enseigne (affiche de campagne, ADR 0035). */
+    heroVisual: (brand: string) => `Visuel ${brand} : commander`,
     lastOrder: 'Ma dernière commande',
     reorder: 'Recommander',
     /** Bandeau du club sous l'en-tête. */

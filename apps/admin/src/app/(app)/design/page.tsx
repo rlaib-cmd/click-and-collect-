@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  heroUploadResultSchema,
   logoUploadResultSchema,
   tenantThemeSchema,
   themeDraftStateSchema,
@@ -172,6 +173,7 @@ export default function DesignPage() {
       <div className="studio">
         <div className="stack">
           <LogoStep form={form} setForm={setForm} primary={palette.primary} />
+          <HeroStep form={form} setForm={setForm} primary={palette.primary} />
           <ColorStep form={form} setForm={setForm} palette={palette} />
           <StyleStep form={form} setForm={setForm} palette={palette} />
           <TextStep form={form} setForm={setForm} />
@@ -388,6 +390,92 @@ function LogoStep({ form, setForm, primary }: StepProps & { primary: string }) {
   );
 }
 
+/**
+ * Visuel d'accueil (ADR 0035) : affiche de campagne téléversée au brouillon, à la place du produit
+ * à la une dans l'application ; publiée avec le reste du design.
+ */
+function HeroStep({ form, setForm, primary }: StepProps & { primary: string }) {
+  const { auth } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [heroError, setHeroError] = useState<string | null>(null);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setHeroError(null);
+    try {
+      const { heroImageUrl } = await upload(auth, '/theme/hero', file, heroUploadResultSchema);
+      setForm({ ...form, heroImageUrl });
+    } catch (e) {
+      setHeroError(e instanceof Error ? e.message : messages.admin.common.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setHeroError(null);
+    try {
+      await api(auth, '/theme/hero', z.undefined(), { method: 'DELETE' });
+      setForm({ ...form, heroImageUrl: null });
+    } catch (e) {
+      setHeroError(e instanceof Error ? e.message : messages.admin.common.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Step n={2} title={s.stepHero}>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        {s.heroIntro}
+      </p>
+      <div className="row wrap" style={{ gap: 16, alignItems: 'stretch' }}>
+        <div className="hero-box" style={{ background: primary }}>
+          {form.heroImageUrl ? (
+            <img src={form.heroImageUrl} alt={s.heroAlt} />
+          ) : (
+            <span className="muted">{s.heroEmpty}</span>
+          )}
+        </div>
+        <div
+          className="dropzone"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            void onFile(e.dataTransfer.files[0]);
+          }}
+        >
+          <label className="button">
+            {busy ? s.heroUploading : form.heroImageUrl ? s.replaceHero : s.addHero}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="visually-hidden"
+              disabled={busy}
+              onChange={(e) => void onFile(e.target.files?.[0])}
+            />
+          </label>
+          <span className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
+            {s.heroHint}
+          </span>
+          {form.heroImageUrl ? (
+            <button type="button" className="link" disabled={busy} onClick={() => void remove()}>
+              {s.removeHero}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {heroError ? (
+        <p className="error" role="alert" style={{ margin: 0 }}>
+          {heroError}
+        </p>
+      ) : null}
+    </Step>
+  );
+}
+
 function Swatches({
   label,
   options,
@@ -429,7 +517,7 @@ function ColorStep({
   const ratio = contrastRatio(palette.primary, palette.onPrimary);
   const textName = palette.onPrimary === '#000000' ? t.black : t.white;
   return (
-    <Step n={2} title={s.stepColors}>
+    <Step n={3} title={s.stepColors}>
       <div className="stack" style={{ gap: 10 }}>
         <p style={{ margin: 0, fontWeight: 700, fontSize: 14 }}>
           {s.primary}{' '}
@@ -520,7 +608,7 @@ function StyleStep({
     ['square', t.cornersSquare, '2px'],
   ] as const;
   return (
-    <Step n={3} title={s.stepStyle}>
+    <Step n={4} title={s.stepStyle}>
       <p style={{ margin: 0, fontWeight: 700, fontSize: 14 }}>{s.corners}</p>
       <div className="choice-grid" role="radiogroup" aria-label={s.corners}>
         {corners.map(([value, label, radius]) => (
@@ -624,7 +712,7 @@ function StyleStep({
 
 function TextStep({ form, setForm }: StepProps) {
   return (
-    <Step n={4} title={s.stepTexts}>
+    <Step n={5} title={s.stepTexts}>
       <label>
         {t.tagline}
         <input

@@ -111,6 +111,7 @@ import {
   checkLogo,
   LOGO_CONTENT_TYPES,
   logoPath,
+  MAX_HERO_BYTES,
   MAX_LOGO_BYTES,
   type AssetStorage,
 } from '../admin/logo';
@@ -849,7 +850,11 @@ export function adminRoutes(deps: AdminRoutesDeps) {
 
   // ——— Studio design (lot 12, ADR 0016) : brouillon, aperçu, publication ———
   const liveTheme = async (c: C): Promise<ThemeRecord> =>
-    (await deps.admin.getTheme(tenantId(c))) ?? { ...DEFAULT_THEME, loyaltyColor: null };
+    (await deps.admin.getTheme(tenantId(c))) ?? {
+      ...DEFAULT_THEME,
+      loyaltyColor: null,
+      heroImageUrl: null,
+    };
   /** Brouillon valide, ou null (absent, ou devenu invalide après une évolution du contrat). */
   const draftTheme = async (c: C) => {
     const stored = await deps.admin.getThemeDraft(tenantId(c));
@@ -934,6 +939,47 @@ export function adminRoutes(deps: AdminRoutesDeps) {
     await deps.admin.setThemeDraft(tenantId(c), { ...base, logoUrl });
     await audit(c, 'theme.logo_upload', null, { logoUrl, bytes: bytes.length });
     return c.json({ logoUrl }, 201);
+  });
+
+  // Visuel d'accueil (ADR 0035) : affiche de campagne mise au brouillon, publiée comme le reste.
+  const heroTooLarge = (c: C) =>
+    apiError(c, 'payload_too_large', 'Visuel trop lourd : 3 Mo maximum');
+
+  app.post('/theme/hero', async (c) => {
+    const denied = allow(c, 'design');
+    if (denied) return denied;
+    if (!deps.assets) return apiError(c, 'storage_unavailable', 'Téléversement indisponible');
+    if (Number(c.req.header('Content-Length') ?? '0') > MAX_HERO_BYTES) return heroTooLarge(c);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    const check = checkLogo(bytes, MAX_HERO_BYTES);
+    if (!check.ok) {
+      if (check.error === 'logo_too_large') return heroTooLarge(c);
+      return apiError(c, 'invalid_request', 'Format non accepté : PNG, JPEG ou WebP');
+    }
+    let heroImageUrl: string;
+    try {
+      heroImageUrl = await deps.assets.put(
+        logoPath(tenantId(c), bytes, check.format, 'hero'),
+        bytes,
+        LOGO_CONTENT_TYPES[check.format],
+      );
+    } catch {
+      return apiError(c, 'storage_unavailable', 'Stockage du visuel momentanément indisponible');
+    }
+    const base = (await draftTheme(c))?.theme ?? (await liveTheme(c));
+    await deps.admin.setThemeDraft(tenantId(c), { ...base, heroImageUrl });
+    await audit(c, 'theme.hero_upload', null, { heroImageUrl, bytes: bytes.length });
+    return c.json({ heroImageUrl }, 201);
+  });
+
+  // Retrait du visuel : le brouillon revient au produit à la une (effectif à la publication).
+  app.delete('/theme/hero', async (c) => {
+    const denied = allow(c, 'design');
+    if (denied) return denied;
+    const base = (await draftTheme(c))?.theme ?? (await liveTheme(c));
+    await deps.admin.setThemeDraft(tenantId(c), { ...base, heroImageUrl: null });
+    await audit(c, 'theme.hero_remove', null);
+    return c.body(null, 204);
   });
 
   // ——— Documents légaux (lot 27, ADR 0033) : versions publiées par l'enseigne ———

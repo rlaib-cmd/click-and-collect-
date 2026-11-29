@@ -105,6 +105,7 @@ export function tenantRoutes(deps: TenantRoutesDeps) {
         tagline: theme.tagline,
         style: theme.style,
         loyaltyColor: theme.loyaltyColor ?? null,
+        heroImageUrl: theme.heroImageUrl ?? null,
       },
     };
     if (draft) {
