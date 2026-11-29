@@ -1,7 +1,15 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 const src = fileURLToPath(new URL('./src/', import.meta.url));
+const require = createRequire(import.meta.url);
+/** Entrée web de react-native-svg (celle que choisit le bundler d'Expo pour le web). */
+const svgWeb = join(
+  dirname(require.resolve('react-native-svg/package.json')),
+  'lib/module/ReactNativeSVG.web.js',
+);
 
 /**
  * Deux projets (lot 29, ADR 0037) :
@@ -19,6 +27,11 @@ export default defineConfig({
         resolve: {
           alias: [
             { find: /^react-native$/, replacement: 'react-native-web' },
+            { find: /^react-native-svg$/, replacement: svgWeb },
+            {
+              find: /^@react-native\/assets-registry\/registry$/,
+              replacement: `${src}test/assets-registry.ts`,
+            },
             { find: /^@\//, replacement: src },
           ],
           // Variantes web d'abord (`*.web.tsx`), comme le bundler d'Expo pour le web.
