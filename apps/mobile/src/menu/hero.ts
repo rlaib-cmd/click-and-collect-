@@ -19,25 +19,49 @@ export function homeHero(
 
 /** Proportions (largeur / hauteur) supposées tant que l'image n'est pas chargée : 1320 × 1718. */
 export const DEFAULT_HERO_RATIO = 1320 / 1718;
-/** Part maximale de la hauteur de l'écran : « Commander » reste visible sans défiler. */
-export const HERO_MAX_HEIGHT_SHARE = 0.55;
+/**
+ * Part maximale de la hauteur de l'écran : au-delà, l'affiche est réduite (jamais rognée) pour
+ * laisser « Commander » visible sans défiler.
+ */
+export const HERO_MAX_HEIGHT_SHARE = 0.62;
+/**
+ * Hauteur gardée pour le reste de l'écran (en-tête, bandeau club, retrait, bouton « Commander »,
+ * barre d'onglets) : sur un petit téléphone, c'est elle qui limite l'affiche.
+ */
+export const HERO_RESERVED_HEIGHT = 300;
 /** Largeur maximale du visuel (grands écrans, web) : au-delà, il est centré sur la couleur. */
 export const HERO_MAX_WIDTH = 560;
 
 /**
- * Cadre du visuel : toute la largeur (bornée), à ses propres proportions, hauteur plafonnée ; au
- * plafond, l'image est rognée en haut et en bas (`cover`, centrée).
+ * Cadre et image du visuel, adaptés à l'écran : l'affiche est toujours montrée en entier, à ses
+ * propres proportions (`contain`). Le cadre prend toute la largeur (bornée) ; si l'affiche à
+ * pleine largeur dépasse la hauteur permise, elle est réduite et centrée sur la couleur de
+ * l'enseigne (bandes sur les côtés) au lieu d'être coupée.
  */
 export function heroVisualSize(input: {
   readonly screenWidth: number;
   readonly screenHeight: number;
   /** Dimensions réelles de l'image, connues après chargement. */
   readonly image?: { readonly width: number; readonly height: number } | null;
-}): { width: number; height: number } {
+}): {
+  /** Cadre (pleine largeur bornée). */
+  frame: { width: number; height: number };
+  /** Image entière, centrée dans le cadre. */
+  image: { width: number; height: number };
+} {
   const { image } = input;
   const ratio =
     image && image.width > 0 && image.height > 0 ? image.width / image.height : DEFAULT_HERO_RATIO;
-  const width = Math.max(0, Math.min(input.screenWidth, HERO_MAX_WIDTH));
-  const height = Math.min(width / ratio, Math.max(0, input.screenHeight) * HERO_MAX_HEIGHT_SHARE);
-  return { width: Math.round(width), height: Math.round(height) };
+  const frameWidth = Math.max(0, Math.min(input.screenWidth, HERO_MAX_WIDTH));
+  const screenHeight = Math.max(0, input.screenHeight);
+  const maxHeight = Math.max(
+    0,
+    Math.min(screenHeight * HERO_MAX_HEIGHT_SHARE, screenHeight - HERO_RESERVED_HEIGHT),
+  );
+  const height = Math.min(frameWidth / ratio, maxHeight);
+  const width = Math.min(frameWidth, height * ratio);
+  return {
+    frame: { width: Math.round(frameWidth), height: Math.round(height) },
+    image: { width: Math.round(width), height: Math.round(height) },
+  };
 }

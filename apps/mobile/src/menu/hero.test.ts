@@ -39,24 +39,32 @@ describe('haut de l’accueil (ADR 0035)', () => {
     expect(homeHero('  ', menu).kind).toBe('product');
   });
 
-  it('cadre à la proportion de l’image, plafonné à 55 % de l’écran', () => {
-    // iPhone 390 × 844 : 390 / (1320/1718) ≈ 508 > 464 (55 %) → plafonné, rogné en cover.
+  it('affiche toujours l’image entière, réduite si l’écran est trop bas (jamais rognée)', () => {
+    // iPhone 390 × 844 : 390 / (1320/1718) ≈ 508 ≤ 523 (62 %) → pleine largeur, entière.
     expect(heroVisualSize({ screenWidth: 390, screenHeight: 844 })).toEqual({
-      width: 390,
-      height: 464,
+      frame: { width: 390, height: 508 },
+      image: { width: 390, height: 508 },
     });
-    // Image paysage chargée : sa propre proportion, sous le plafond.
+    // iPhone SE 375 × 667 : 667 − 300 = 367 → affiche réduite à 282 de large, centrée, entière,
+    // et « Commander » reste au-dessus de la barre d'onglets.
+    const se = heroVisualSize({ screenWidth: 375, screenHeight: 667 });
+    expect(se.frame).toEqual({ width: 375, height: 367 });
+    expect(se.image).toEqual({ width: 282, height: 367 });
+    expect(se.image.width / se.image.height).toBeCloseTo(DEFAULT_HERO_RATIO, 2);
+    // Image paysage chargée : sa propre proportion, pleine largeur.
     expect(
-      heroVisualSize({ screenWidth: 390, screenHeight: 844, image: { width: 1600, height: 900 } }),
+      heroVisualSize({ screenWidth: 390, screenHeight: 844, image: { width: 1600, height: 900 } })
+        .image,
     ).toEqual({ width: 390, height: 219 });
     // Grand écran : largeur bornée, centrée.
-    expect(heroVisualSize({ screenWidth: 1440, screenHeight: 2000 })).toEqual({
+    expect(heroVisualSize({ screenWidth: 1440, screenHeight: 2000 }).image).toEqual({
       width: 560,
       height: Math.round(560 / DEFAULT_HERO_RATIO),
     });
     // Dimensions invalides : proportion par défaut.
     expect(
-      heroVisualSize({ screenWidth: 390, screenHeight: 2000, image: { width: 0, height: 0 } }),
+      heroVisualSize({ screenWidth: 390, screenHeight: 2000, image: { width: 0, height: 0 } })
+        .image,
     ).toEqual({ width: 390, height: Math.round(390 / DEFAULT_HERO_RATIO) });
   });
 });

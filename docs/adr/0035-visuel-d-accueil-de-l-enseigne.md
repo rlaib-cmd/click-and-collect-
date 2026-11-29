@@ -48,3 +48,12 @@ contient déjà le nom du produit et la marque.
   « Publier ».
 - L'affiche est servie telle que téléversée (pas de transformation d'image) : 3 Mo au plus,
   quelques centaines de Ko en pratique, gardée en cache mémoire et disque par l'application.
+
+## Addendum du 29/11 : affiche jamais rognée, tailles selon l'écran
+
+À la demande du propriétaire, l'affiche n'est plus rognée (`cover`) : elle est montrée **entière**
+(`contain`), à pleine largeur (560 points au plus). Si elle dépasse la hauteur permise — 62 % de
+l'écran, et jamais plus que l'écran moins 300 points (en-tête, bandeaux, « Commander », barre
+d'onglets) — elle est réduite et centrée sur la couleur de l'enseigne. Les photos des produits
+suivent la largeur de l'écran (`lib/responsive.ts` : maquette à 390 points, facteur borné entre
+0,82 et 1,35, colonne de 560 points au plus).
