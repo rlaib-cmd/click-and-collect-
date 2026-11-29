@@ -189,6 +189,10 @@ function Home(ctx: Ctx) {
   return (
     <>
       <Header {...ctx} />
+      {/* Visuel d'accueil (ADR 0035) : affiché tel quel, pleine largeur. */}
+      {ctx.theme.heroImageUrl ? (
+        <img className="pv-hero" src={ctx.theme.heroImageUrl} alt={messages.admin.studio.heroAlt} />
+      ) : null}
       <div className="pv-body">
         <span style={{ color: palette.textMuted, fontSize: 12 }}>{l.hello('Camille')}</span>
         <div
