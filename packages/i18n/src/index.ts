@@ -29,6 +29,10 @@ export const fr = {
     missing: "Aucune enseigne n'est configurée pour cette application.",
     previewBanner: 'Aperçu du brouillon — non publié',
     previewClose: 'Fermer l’aperçu',
+    /** Écran de secours si un écran plante (ou se recharge après une publication du site). */
+    crashed: 'Oups, cet écran n’a pas pu s’afficher.',
+    reloading: 'Mise à jour de l’application…',
+    retry: 'Réessayer',
   },
   menu: {
     title: 'Carte',
