@@ -29,6 +29,7 @@ Trois environnements : développement, recette, production. Chacun a sa base Sup
 | `SUPABASE_JWKS_URL` | pour le back-office | `https://<projet>.supabase.co/auth/v1/.well-known/jwks.json` |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | pour inviter | Invitations des comptes du back-office (lien « Choisir mon mot de passe ») ; clé de service côté serveur uniquement |
 | `SPLASH360_CLIENT_ID`, `SPLASH360_CLIENT_SECRET` | pour la vraie caisse | Accès OAuth2 à l'API Click & Collect Splash360 (ADR 0018) ; sans eux, carte et caisse de démonstration. À poser en secret du serveur uniquement |
+| `MENU_PHOTO_MIRROR` | non | Photos de la carte copiées dans le bucket `menu-photos` et servies allégées (ADR 0034) : `0` coupe (effet immédiat, sans redéploiement sur Edge), `1` force ; absent = actif en recette et en production si `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` sont là |
 | `SPLASH360_API_URL` | non | `https://api.splash360.fr` par défaut |
 | `SPLASH360_TOKEN_URL`, `SPLASH360_SCOPE`, `SPLASH360_MENU_PATH` | non | Jeton `https://api2.splash360.fr/oauth/v2/token`, portée `user`, carte `/api/export/v2/menus` par défaut (ADR 0024) |
 | `SPLASH360_ORDERS_API_URL` | non | Export des ventes, `https://api2.splash360.fr` par défaut |
@@ -425,3 +426,34 @@ qui l'utilise. L'app installée (iOS/Android) a besoin d'un nouveau build EAS po
    ou remboursée intégralement (payée en ligne), le client est prévenu ; une commande à payer sur
    place encaissée en caisse passe à « remise » (points du club acquis). Un « encaissée » de la
    caisse ne rend **jamais** « payée » une commande en ligne : seul Stripe le fait.
+
+## Photos de la carte allégées (ADR 0034)
+
+Les photos Splash360 (PNG 360 × 360 de 140 à 170 Ko, ~0,85 s chacune, ~160 par carte) sont
+copiées une fois dans Supabase Storage puis servies en WebP redimensionné par le CDN de Supabase.
+
+1. **Activer les transformations d'image** (une fois par projet, recette et production) :
+   tableau de bord Supabase → Storage → Settings → « Enable Image Transformations ». Réservé au
+   plan Pro et au-delà. Sans cette option, les adresses `/render/image/` échouent : couper alors
+   la fonction (`MENU_PHOTO_MIRROR=0`) le temps de l'activer.
+2. Migration `20261203000000_menu_photo_mirrors.sql` (recette puis production), **avant** l'API :
+   table `menu_photo_mirrors` (RLS, serveur uniquement) et bucket public `menu-photos` (5 Mo
+   maximum, PNG / JPEG / WebP). Vérifier ensuite dans Storage que le bucket existe et est public.
+3. Aucun secret à poser : sur Edge, `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` sont fournis par
+   Supabase ; sur le serveur Node, ce sont les variables déjà utilisées pour les invitations. La
+   fonction est active par défaut en recette et en production ; `MENU_PHOTO_MIRROR=0` la coupe
+   aussitôt (`supabase secrets set MENU_PHOTO_MIRROR=0 --project-ref …`), les adresses d'origine
+   étant alors servies.
+4. Fonctionnement : à la première lecture d'une carte, les photos partent avec leur adresse
+   d'origine et sont copiées en tâche de fond (4 à la fois, 10 s et 5 Mo au plus chacune, seules
+   les adresses `storage.googleapis.com/…/youtill-medias-storage/…` en HTTPS). Les lectures
+   suivantes (au plus 60 s après, autres instances comprises) reçoivent
+   `https://<projet>.supabase.co/storage/v1/render/image/public/menu-photos/<empreinte>.png?width=480&quality=70&resize=contain`.
+   Une copie en échec est retentée après 6 h (motif dans `menu_photo_mirrors.last_error`).
+5. Coût attendu : une seule taille par photo, donc une « image d'origine » facturée par photo
+   distincte et par mois : 100 incluses au plan Pro, puis 5 $ les 1 000. Pour une enseigne
+   d'environ 160 photos : de l'ordre de 0,30 $ par mois au-delà du quota ; stockage négligeable
+   (~25 Mo pour 160 photos). Une photo partagée entre enseignes n'est copiée et comptée qu'une fois.
+6. Contrôle : ouvrir une carte deux fois à une minute d'intervalle et vérifier qu'une adresse
+   `…/render/image/public/menu-photos/…` répond en `image/webp` (navigateur) ;
+   `select status, count(*) from menu_photo_mirrors group by 1;`.
