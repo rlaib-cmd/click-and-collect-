@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useCart } from '@/cart/CartProvider';
 import { Icon, type IconName } from '@/components/icons';
+import { OrderButton } from '@/components/tabs/OrderButton';
 import { radius } from '@/components/ui/tokens';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { useTenant } from '@/tenant/TenantProvider';
@@ -60,12 +61,6 @@ function activeTab(current: string | undefined, segments: readonly string[]): st
 
 /** Onglet central mis en avant : un rond aux couleurs de l'enseigne, au-dessus de la barre. */
 const ORDER_TAB = '(commander)';
-/**
- * Bouton « Commander » : rond foncé cerclé de la couleur de l'enseigne, posé dans une encoche
- * de la barre. `ORDER_SIZE` liseré compris ; il dépasse de `ORDER_RISE` au-dessus de la barre.
- */
-const ORDER_SIZE = 62;
-const ORDER_RISE = 28;
 /** Encoche : demi-largeur en haut, profondeur, et écart des courbes. */
 const NOTCH_HALF = 46;
 const NOTCH_DEPTH = 40;
@@ -79,6 +74,7 @@ const NOTCH_CURVE = 32;
 function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
   const { palette } = useTenant();
   const { enabled } = useLoyalty();
+  const { count } = useCart();
   const segments = useSegments();
   const current = activeTab(state.routes[state.index]?.name, segments);
   const visible = TABS.filter((t) => enabled || !t.loyalty);
@@ -148,6 +144,7 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
       {orderRoute ? (
         <OrderButton
           selected={current === ORDER_TAB}
+          count={count}
           onPress={() => navigateToTab(orderRoute.key)}
         />
       ) : null}
@@ -174,42 +171,6 @@ function NotchedBackground({ width, height }: { width: number; height: number })
       <Path d={`${edge} V ${height} H 0 Z`} fill={palette.background} />
       <Path d={edge} fill="none" stroke={palette.border} strokeWidth={1} />
     </Svg>
-  );
-}
-
-/**
- * Bouton « Commander » : rond foncé (couleur du texte de l'enseigne) cerclé de sa couleur, sac de
- * la même couleur, posé dans l'encoche ; nombre d'articles du panier en pastille.
- */
-function OrderButton({ selected, onPress }: { selected: boolean; onPress: () => void }) {
-  const { palette } = useTenant();
-  const { count } = useCart();
-  return (
-    <Pressable
-      accessibilityRole="tab"
-      accessibilityState={{ selected }}
-      accessibilityLabel={count > 0 ? messages.tabs.orderWithItems(count) : messages.tabs.order}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.order,
-        {
-          backgroundColor: palette.text,
-          borderColor: palette.primary,
-          transform: [{ scale: pressed ? 0.93 : 1 }],
-        },
-      ]}
-    >
-      <Icon name="bag" color={palette.primary} size={30} />
-      {count > 0 ? (
-        <View
-          style={[styles.badge, { backgroundColor: palette.primary, borderColor: palette.text }]}
-        >
-          <Text style={[styles.badgeText, { color: palette.onPrimary }]}>
-            {count > 99 ? '99+' : count}
-          </Text>
-        </View>
-      ) : null}
-    </Pressable>
   );
 }
 
@@ -243,35 +204,6 @@ const styles = StyleSheet.create({
   centerSlot: { width: NOTCH_HALF * 2, alignItems: 'center', paddingTop: NOTCH_DEPTH - 5 },
   orderLabel: { fontSize: 11, fontWeight: '800' },
   notch: { position: 'absolute', top: 0, left: 0 },
-  order: {
-    position: 'absolute',
-    top: -ORDER_RISE,
-    alignSelf: 'center',
-    width: ORDER_SIZE,
-    height: ORDER_SIZE,
-    borderRadius: ORDER_SIZE / 2,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
-  },
-  badge: {
-    position: 'absolute',
-    top: -5,
-    right: -5,
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    paddingHorizontal: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { fontSize: 11, fontWeight: '900' },
   tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48 },
   pill: {
     minWidth: 52,
