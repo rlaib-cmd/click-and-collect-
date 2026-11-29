@@ -23,8 +23,20 @@ describe('contrat de configuration d’enseigne', () => {
         ...valid.theme,
         style: { header: 'plain', corners: 'rounded', uppercaseTitles: false, pattern: 'none' },
         loyaltyColor: null,
+        heroImageUrl: null,
       },
     });
+  });
+
+  it('visuel d’accueil : absent ou null par défaut, https uniquement (ADR 0035)', () => {
+    const withHero = (heroImageUrl: unknown) =>
+      tenantConfigSchema.safeParse({ ...valid, theme: { ...valid.theme, heroImageUrl } });
+    expect(withHero('https://cdn.example.com/affiche.jpg').data?.theme.heroImageUrl).toBe(
+      'https://cdn.example.com/affiche.jpg',
+    );
+    expect(withHero(null).data?.theme.heroImageUrl).toBeNull();
+    expect(withHero('http://cdn.example.com/affiche.jpg').success).toBe(false);
+    expect(withHero('affiche.jpg').success).toBe(false);
   });
 
   it('accepte une couleur de club hexadécimale et refuse le reste', () => {

@@ -173,6 +173,8 @@ export interface ThemeRecord {
   style: ThemeStyle;
   /** Couleur du club fidélité ; null : couleur de l'enseigne. */
   loyaltyColor: string | null;
+  /** Visuel d'accueil (ADR 0035) ; null : produit à la une. */
+  heroImageUrl: string | null;
 }
 
 export interface AdminStore {
@@ -463,9 +465,10 @@ export function createPostgresAdminStore(sql: Sql): AdminStore {
           logo_url: string | null;
           tagline: string | null;
           loyalty_color: string | null;
+          hero_image_url: string | null;
         } & ThemeStyleRow)[]
       >`
-        select primary_color, mode, logo_url, tagline, loyalty_color, header_style, corner_style, uppercase_titles, pattern
+        select primary_color, mode, logo_url, tagline, loyalty_color, hero_image_url, header_style, corner_style, uppercase_titles, pattern
         from public.tenant_theme where tenant_id = ${tenantId}`;
       return r
         ? {
@@ -475,6 +478,7 @@ export function createPostgresAdminStore(sql: Sql): AdminStore {
             tagline: r.tagline,
             style: toThemeStyle(r),
             loyaltyColor: r.loyalty_color,
+            heroImageUrl: r.hero_image_url,
           }
         : null;
     },
@@ -836,15 +840,16 @@ type SqlLike = Queryable;
 /** Version publiée du design (colonnes lues par l'application). */
 async function upsertTheme(sql: SqlLike, tenantId: string, t: ThemeRecord): Promise<void> {
   await sql`insert into public.tenant_theme (tenant_id, primary_color, mode, logo_url, tagline,
-              header_style, corner_style, uppercase_titles, pattern, loyalty_color)
+              header_style, corner_style, uppercase_titles, pattern, loyalty_color, hero_image_url)
             values (${tenantId}, ${t.primaryColor}, ${t.mode}, ${t.logoUrl}, ${t.tagline},
               ${t.style.header}, ${t.style.corners}, ${t.style.uppercaseTitles}, ${t.style.pattern},
-              ${t.loyaltyColor})
+              ${t.loyaltyColor}, ${t.heroImageUrl})
             on conflict (tenant_id) do update set primary_color = excluded.primary_color, mode = excluded.mode,
               logo_url = excluded.logo_url, tagline = excluded.tagline,
               header_style = excluded.header_style, corner_style = excluded.corner_style,
               uppercase_titles = excluded.uppercase_titles, pattern = excluded.pattern,
-              loyalty_color = excluded.loyalty_color, updated_at = now()`;
+              loyalty_color = excluded.loyalty_color, hero_image_url = excluded.hero_image_url,
+              updated_at = now()`;
 }
 
 function toJson(t: ThemeRecord) {
@@ -855,5 +860,6 @@ function toJson(t: ThemeRecord) {
     tagline: t.tagline,
     style: { ...t.style },
     loyaltyColor: t.loyaltyColor,
+    heroImageUrl: t.heroImageUrl,
   };
 }

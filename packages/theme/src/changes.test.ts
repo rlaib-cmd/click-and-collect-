@@ -36,4 +36,16 @@ describe('themeChanges', () => {
       }),
     ).toEqual(['logoUrl', 'loyaltyColor', 'corners', 'pattern']);
   });
+
+  it('voit l’ajout et le retrait du visuel d’accueil ; absent vaut aucun (ADR 0035)', () => {
+    const hero = 'https://exemple.fr/affiche.jpg';
+    expect(themeChanges(live, { ...live, heroImageUrl: hero })).toEqual(['heroImageUrl']);
+    expect(themeChanges({ ...live, heroImageUrl: hero }, { ...live, heroImageUrl: null })).toEqual([
+      'heroImageUrl',
+    ]);
+    expect(themeChanges(live, { ...live, heroImageUrl: null })).toEqual([]);
+    expect(
+      themeChanges({ ...live, heroImageUrl: hero }, { ...live, heroImageUrl: hero, logoUrl: null }),
+    ).toEqual(['logoUrl']);
+  });
 });

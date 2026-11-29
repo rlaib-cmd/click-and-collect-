@@ -45,6 +45,8 @@ export interface TenantWithTheme {
     readonly tagline: string | null;
     readonly style: ThemeStyle;
     readonly loyaltyColor: string | null;
+    /** Visuel d'accueil (ADR 0035) ; null : produit à la une. */
+    readonly heroImageUrl: string | null;
   } | null;
 }
 
@@ -66,6 +68,7 @@ interface Row extends ThemeStyleRow {
   logo_url: string | null;
   tagline: string | null;
   loyalty_color: string | null;
+  hero_image_url: string | null;
 }
 
 function toTenant(row: Row): TenantWithTheme {
@@ -85,6 +88,7 @@ function toTenant(row: Row): TenantWithTheme {
             tagline: row.tagline,
             style: toThemeStyle(row),
             loyaltyColor: row.loyalty_color,
+            heroImageUrl: row.hero_image_url,
           }
         : null,
   };
@@ -95,7 +99,7 @@ const TENANT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export function createPostgresTenantStore(sql: Sql): TenantStore {
   const select = (where: ReturnType<Sql>) => sql<Row[]>`
     select t.id, t.name, t.subdomain, t.splash360_id, t.status, t.application_fee_bps, t.application_fee_fixed_cents,
-           th.primary_color, th.mode, th.logo_url, th.tagline, th.loyalty_color,
+           th.primary_color, th.mode, th.logo_url, th.tagline, th.loyalty_color, th.hero_image_url,
            th.header_style, th.corner_style, th.uppercase_titles, th.pattern
     from public.tenants t
     left join public.tenant_theme th on th.tenant_id = t.id

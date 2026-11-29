@@ -28,6 +28,8 @@ export interface TenantTheme {
   readonly style: ThemeStyle;
   /** Couleur du club fidélité ; null : couleur de l'enseigne. */
   readonly loyaltyColor?: string | null;
+  /** Visuel d'accueil (affiche de campagne, ADR 0035) ; null : produit à la une. */
+  readonly heroImageUrl?: string | null;
 }
 
 /** Rayons des angles (boutons, cartes, puces) selon le style. */
@@ -115,4 +117,5 @@ export const DEFAULT_THEME: TenantTheme = {
   tagline: null,
   style: DEFAULT_STYLE,
   loyaltyColor: null,
+  heroImageUrl: null,
 };

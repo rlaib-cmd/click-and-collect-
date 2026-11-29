@@ -32,6 +32,14 @@ export const tenantThemeSchema = z.object({
     .regex(/^#[0-9A-Fa-f]{6}$/)
     .nullable()
     .default(null),
+  /**
+   * Visuel d'accueil (affiche de campagne, ADR 0035) à la place du produit à la une ; null ou
+   * absent : produit à la une. Les versions installées de l'application ignorent ce champ.
+   */
+  heroImageUrl: z
+    .url({ protocol: /^https$/ })
+    .nullable()
+    .default(null),
 });
 
 /** Réponse de GET /v1/tenants/{subdomain}/config. */

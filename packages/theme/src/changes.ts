@@ -3,6 +3,7 @@ import type { TenantTheme } from './theme';
 /** Réglage du design modifié entre la version publiée et le brouillon (lot 12). */
 export type ThemeField =
   | 'logoUrl'
+  | 'heroImageUrl'
   | 'primaryColor'
   | 'loyaltyColor'
   | 'mode'
@@ -22,6 +23,7 @@ const sameColor = (a: string | null | undefined, b: string | null | undefined) =
 export function themeChanges(live: TenantTheme, draft: TenantTheme): ThemeField[] {
   const changes: ThemeField[] = [];
   if ((live.logoUrl ?? null) !== (draft.logoUrl ?? null)) changes.push('logoUrl');
+  if ((live.heroImageUrl ?? null) !== (draft.heroImageUrl ?? null)) changes.push('heroImageUrl');
   if (!sameColor(live.primaryColor, draft.primaryColor)) changes.push('primaryColor');
   if (!sameColor(live.loyaltyColor, draft.loyaltyColor)) changes.push('loyaltyColor');
   if (live.mode !== draft.mode) changes.push('mode');
