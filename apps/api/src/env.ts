@@ -42,6 +42,11 @@ const envSchema = z.object({
   /** Invitations du back-office par Supabase Auth : URL du projet et clé de service, ensemble. */
   SUPABASE_URL: z.url().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
+  /**
+   * Photos de la carte copiées dans le bucket `menu-photos` et servies allégées (ADR 0034) :
+   * '0' coupe, '1' force ; absent = actif en recette et en production (URL et clé de service requises).
+   */
+  MENU_PHOTO_MIRROR: z.enum(['0', '1']).optional(),
   /** URL publique du back-office (retours Stripe). */
   ADMIN_URL: z.url().default('http://localhost:3000'),
   /** App web des clients : retour après 3-D Secure (cartes enregistrées, lot 18). */

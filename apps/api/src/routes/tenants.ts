@@ -25,6 +25,7 @@ import { Hono } from 'hono';
 import { isValidPreviewToken } from '../admin/theme-preview';
 import { apiError } from '../errors';
 import { toMenuDto } from '../menu-dto';
+import type { MenuPhotos } from '../menu-photos/mirror';
 import { registerAmbassadorRoutes, type AmbassadorRoutesDeps } from './ambassador';
 import { registerCardRoutes, type CardRoutesDeps } from './cards';
 import { registerLoyaltyRoutes, type LoyaltyRoutesDeps } from './loyalty';
@@ -46,6 +47,8 @@ export interface TenantRoutesDeps
   readonly menus: MenuCache;
   /** Secret des liens d'aperçu du brouillon de design (lot 12). */
   readonly previewSecret?: string;
+  /** Photos allégées (ADR 0034) ; absent : adresses d'origine. */
+  readonly menuPhotos?: MenuPhotos | null | undefined;
 }
 
 type Env = { Variables: { tenant: TenantWithTheme } };
@@ -135,19 +138,19 @@ export function tenantRoutes(deps: TenantRoutesDeps) {
       });
       const overrides = await deps.admin.listMenuOverrides(c.get('tenant').id, restaurant.id);
       const mode = menuModeSchema.parse(c.req.query('mode'));
-      c.header('Cache-Control', 'public, max-age=30');
-      return c.json(
-        toMenuDto(
-          // Prix du mode choisi par le client (réponse de Splash360 du 26/11 : prixArray_c).
-          menuForMode(cached.menu, mode),
-          restaurant.id,
-          cached.fetchedAt,
-          cached.stale,
-          overrides,
-          // Badge « Promo » : promotions de catalogue en vigueur pour ce mode (lot 24).
-          promotedProducts(cached.menu.catalogRules, mode, deps.now()),
-        ),
+      const dto = toMenuDto(
+        // Prix du mode choisi par le client (réponse de Splash360 du 26/11 : prixArray_c).
+        menuForMode(cached.menu, mode),
+        restaurant.id,
+        cached.fetchedAt,
+        cached.stale,
+        overrides,
+        // Badge « Promo » : promotions de catalogue en vigueur pour ce mode (lot 24).
+        promotedProducts(cached.menu.catalogRules, mode, deps.now()),
       );
+      c.header('Cache-Control', 'public, max-age=30');
+      // Photos déjà copiées : adresse allégée (WebP, CDN) ; les autres sont copiées en arrière-plan.
+      return c.json(deps.menuPhotos ? await deps.menuPhotos.rewrite(c.get('tenant').id, dto) : dto);
     } catch (error) {
       if (error instanceof MenuUnavailableError) {
         return apiError(c, 'menu_unavailable', 'Carte momentanément indisponible');

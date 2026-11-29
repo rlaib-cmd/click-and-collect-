@@ -44,6 +44,7 @@ import {
   createPostgresMemberSessionStore,
   createPostgresProximityStore,
   createPostgresSplash360WebhookStore,
+  createPostgresMenuPhotoMirrorStore,
 } from '@splash360/db';
 import { Hono } from 'hono';
 import { corsOriginsFrom } from './http/cors';
@@ -52,6 +53,8 @@ import { createSupabaseVerifier } from './admin/auth';
 import { createSupabaseAssetStorage } from './admin/logo';
 import { createSupabaseInviter } from './admin/invite';
 import { createApp } from './app';
+import { createMenuPhotos } from './menu-photos/mirror';
+import { MENU_PHOTO_BUCKET, menuPhotoMirrorEnabled } from './menu-photos/photo-url';
 import { createBanGeoProvider } from './geo';
 import { jsonLog } from './http/logging';
 import { createOtpDeps, createSmsSender } from './loyalty/otp';
@@ -230,6 +233,20 @@ const inviter = createSupabaseInviter({
 const sms = createSmsSender({ brevoApiKey: brevoKey, log });
 // Sans APP_ENV explicite, on se comporte comme en production (aucun raccourci de test, audit du 25/11).
 const appEnv = env('APP_ENV') ?? 'production';
+// Photos de la carte allégées (ADR 0034) : actives par défaut (URL et clé de service fournies par
+// Supabase), coupées sans redéploiement par le secret MENU_PHOTO_MIRROR=0.
+const menuPhotoStorage = menuPhotoMirrorEnabled({
+  flag: env('MENU_PHOTO_MIRROR'),
+  appEnv,
+  supabaseUrl,
+  serviceKey: env('SUPABASE_SERVICE_ROLE_KEY'),
+})
+  ? createSupabaseAssetStorage({
+      url: supabaseUrl,
+      serviceKey: required('SUPABASE_SERVICE_ROLE_KEY'),
+      bucket: MENU_PHOTO_BUCKET,
+    })
+  : null;
 
 function build() {
   // 2 connexions par copie de la fonction : la base directe n'en accepte que 60 au total.
@@ -312,6 +329,15 @@ function build() {
     splash360Webhooks: createPostgresSplash360WebhookStore(sql),
     splash360WebhookKeys,
     background,
+    menuPhotos: menuPhotoStorage
+      ? createMenuPhotos({
+          store: createPostgresMenuPhotoMirrorStore(sql),
+          storage: menuPhotoStorage,
+          supabaseUrl,
+          background,
+          log,
+        })
+      : null,
     // Connexion de démonstration sans code : seulement si demandée explicitement, hors production
     // (désactivée par défaut, audit du 25/11).
     loyaltyDemoLogin: env('LOYALTY_DEMO_LOGIN') === '1' && appEnv !== 'production',

@@ -34,11 +34,14 @@ import {
   createPostgresMemberSessionStore,
   createPostgresProximityStore,
   createPostgresSplash360WebhookStore,
+  createPostgresMenuPhotoMirrorStore,
 } from '@splash360/db';
 import { createSupabaseVerifier } from './admin/auth';
 import { createSupabaseAssetStorage } from './admin/logo';
 import { createSupabaseInviter } from './admin/invite';
 import { createApp } from './app';
+import { createMenuPhotos } from './menu-photos/mirror';
+import { MENU_PHOTO_BUCKET, menuPhotoMirrorEnabled } from './menu-photos/photo-url';
 import { loadEnv } from './env';
 import { jsonLog } from './http/logging';
 import { createOtpDeps, createSmsSender } from './loyalty/otp';
@@ -125,6 +128,28 @@ const notifier = createNotificationSender({
 });
 
 const tenants = createPostgresTenantStore(sql);
+// Photos de la carte allégées (ADR 0034) : recette et production par défaut, MENU_PHOTO_MIRROR=0
+// pour couper, =1 pour forcer en développement (URL du projet et clé de service requises).
+const menuPhotos =
+  env.SUPABASE_URL &&
+  env.SUPABASE_SERVICE_ROLE_KEY &&
+  menuPhotoMirrorEnabled({
+    flag: env.MENU_PHOTO_MIRROR,
+    appEnv: env.APP_ENV,
+    supabaseUrl: env.SUPABASE_URL,
+    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+  })
+    ? createMenuPhotos({
+        store: createPostgresMenuPhotoMirrorStore(sql),
+        storage: createSupabaseAssetStorage({
+          url: env.SUPABASE_URL,
+          serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+          bucket: MENU_PHOTO_BUCKET,
+        }),
+        supabaseUrl: env.SUPABASE_URL,
+        log,
+      })
+    : null;
 // Fidélité (lot 21) : YouFID pour les enseignes de YOUFID_ACCOUNTS, démonstration (ou rien) sinon.
 const youfidStore = createPostgresYoufidStore(sql);
 const { loyalty, youfid } = configureLoyalty({
@@ -239,6 +264,7 @@ const app = createApp({
           : {}),
       }
     : {}),
+  menuPhotos,
   geo:
     env.GEOCODER_URL === 'demo' ? createDemoGeoProvider() : createBanGeoProvider(env.GEOCODER_URL),
   corsOrigins: origins,

@@ -36,6 +36,7 @@ import { posRoutes } from './routes/pos';
 import type { TokenVerifier } from './admin/auth';
 import { adminRoutes, type AdminRoutesDeps, type Splash360Probe } from './routes/admin';
 import { MAX_LOGO_BYTES, type AssetStorage } from './admin/logo';
+import type { MenuPhotos } from './menu-photos/mirror';
 import type { GeoProvider } from './geo';
 import { createHmac } from 'node:crypto';
 import { Hono } from 'hono';
@@ -163,6 +164,11 @@ export interface AppDeps {
    * Edge ; par défaut, promesse détachée (serveur Node).
    */
   readonly background?: ((name: string, task: Promise<unknown>) => void) | undefined;
+  /**
+   * Photos de la carte copiées dans Supabase Storage et servies allégées (ADR 0034) ;
+   * absent ou null : adresses d'origine de Splash360.
+   */
+  readonly menuPhotos?: MenuPhotos | null | undefined;
 }
 
 /**
@@ -437,6 +443,7 @@ export function createApp(input: AppDeps) {
       splash360WebhooksConfigured: (deps.splash360WebhookKeys?.length ?? 0) > 0,
       geo: deps.geo,
       now: deps.now,
+      menuPhotos: deps.menuPhotos ?? null,
     }),
   );
   const hiddenItems = async (tenantId: string, restaurantId: string) => {
