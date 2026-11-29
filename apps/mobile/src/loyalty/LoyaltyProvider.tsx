@@ -13,7 +13,7 @@ import {
   type LoyaltyMemberDto,
   type LoyaltyProgramDto,
 } from '@splash360/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   useCallback,
@@ -68,7 +68,29 @@ export function useLoyalty(): LoyaltyContextValue {
   return value;
 }
 
-const storageKey = (subdomain: string) => `splash360:fidelite:${subdomain}`;
+/** Jeton du membre conservé sur l'appareil (lu aussi par le chargement au lancement). */
+export const loyaltyStorageKey = (subdomain: string) => `splash360:fidelite:${subdomain}`;
+const storageKey = loyaltyStorageKey;
+
+/** Programme du club : mêmes clé et requête pour l'écran et le chargement au lancement. */
+export const loyaltyProgramQuery = (sub: string) =>
+  queryOptions({
+    queryKey: ['loyalty-program', sub],
+    queryFn: () => apiGet(`/v1/tenants/${sub}/loyalty/program`, loyaltyProgramSchema),
+    staleTime: 5 * 60_000,
+  });
+
+/** Compte du membre connecté (points, cadeaux). */
+export const loyaltyMemberQuery = (sub: string, memberToken: string | null) =>
+  queryOptions({
+    queryKey: ['loyalty-me', sub, memberToken],
+    queryFn: () =>
+      apiGet(`/v1/tenants/${sub}/loyalty/me`, loyaltyMemberSchema, (input, init) =>
+        fetch(input, { ...init, headers: { Authorization: `Bearer ${memberToken ?? ''}` } }),
+      ),
+    retry: (count, error) =>
+      !(error instanceof ApiRequestError && error.status === 401) && count < 2,
+  });
 
 /** Club fidélité de l'enseigne : programme, compte du client et ses points (lot 8). */
 export function LoyaltyProvider({ children }: { children: ReactNode }) {
@@ -87,22 +109,12 @@ export function LoyaltyProvider({ children }: { children: ReactNode }) {
       .finally(() => setRestored(true));
   }, [sub]);
 
-  const program = useQuery({
-    queryKey: ['loyalty-program', sub],
-    queryFn: () => apiGet(`/v1/tenants/${sub}/loyalty/program`, loyaltyProgramSchema),
-    staleTime: 5 * 60_000,
-  });
+  const program = useQuery(loyaltyProgramQuery(sub));
 
   const member = useQuery({
-    queryKey: ['loyalty-me', sub, memberToken],
-    queryFn: () =>
-      apiGet(`/v1/tenants/${sub}/loyalty/me`, loyaltyMemberSchema, (input, init) =>
-        fetch(input, { ...init, headers: { Authorization: `Bearer ${memberToken ?? ''}` } }),
-      ),
+    ...loyaltyMemberQuery(sub, memberToken),
     enabled: memberToken !== null && program.data?.enabled === true,
     refetchOnWindowFocus: true,
-    retry: (count, error) =>
-      !(error instanceof ApiRequestError && error.status === 401) && count < 2,
   });
 
   const store = useCallback(

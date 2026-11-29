@@ -14,6 +14,14 @@ export const fr = {
     order: 'Commander',
     logoAlt: (name: string) => `Logo de ${name}`,
   },
+  /** Écran de chargement au lancement : la carte, le club et les photos de l'accueil. */
+  startup: {
+    label: 'Chargement de l’application',
+    menu: 'Chargement de la carte…',
+    loyalty: 'Chargement de tes avantages…',
+    photos: 'Préparation des photos…',
+    ready: 'C’est prêt !',
+  },
   tenant: {
     networkError: 'Impossible de joindre le serveur. Vérifiez votre connexion.',
     notFound: 'Cette enseigne est introuvable.',

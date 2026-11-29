@@ -135,6 +135,9 @@ export function itemCount(state: CartState): number {
   return state.lines.reduce((n, l) => n + l.quantity, 0);
 }
 
+/** Clé du panier conservé sur l'appareil, par enseigne. */
+export const cartStorageKey = (subdomain: string) => `cart:${subdomain}`;
+
 /** Relit un panier sauvegardé ; toute donnée corrompue donne un panier vide. */
 export function parseStoredCart(raw: string | null): CartState {
   if (!raw) return EMPTY_CART;

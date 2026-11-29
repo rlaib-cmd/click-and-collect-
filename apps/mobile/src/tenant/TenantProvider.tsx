@@ -7,6 +7,7 @@ import {
   type Radii,
   type ThemeStyle,
 } from '@splash360/theme';
+import * as SplashScreen from 'expo-splash-screen';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fetchTenantConfig, previewFromSearch, type TenantLoadError } from './api';
@@ -104,6 +105,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Enseigne introuvable ou hors ligne : on retire l'écran natif pour montrer le message.
+  useEffect(() => {
+    if (state.status === 'error') SplashScreen.hide();
+  }, [state.status]);
 
   if (state.status === 'loading') {
     return (

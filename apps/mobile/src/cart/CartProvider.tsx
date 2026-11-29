@@ -11,6 +11,7 @@ import {
 import { useTenant } from '@/tenant/TenantProvider';
 import {
   cartReducer,
+  cartStorageKey,
   EMPTY_CART,
   itemCount,
   parseStoredCart,
@@ -35,7 +36,7 @@ export function useCart(): CartContextValue {
 /** Panier de l'enseigne, conservé après fermeture de l'application (section 8, Robustesse). */
 export function CartProvider({ children }: { children: ReactNode }) {
   const { config } = useTenant();
-  const storageKey = `cart:${config.tenant.subdomain}`;
+  const storageKey = cartStorageKey(config.tenant.subdomain);
   const [cart, dispatch] = useReducer(cartReducer, EMPTY_CART);
   const restored = useRef(false);
 

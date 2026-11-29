@@ -24,18 +24,33 @@ import {
   type QuoteRequest,
   memberOrdersSchema,
 } from '@splash360/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { OrderMode } from '@/cart/cart';
 import { useCart } from '@/cart/CartProvider';
 import { useTenant } from '@/tenant/TenantProvider';
 import { getPushToken } from '@/notifications/register';
 import { API_URL, apiGet, apiPost, ApiRequestError } from './client';
 
-export function useRestaurants() {
-  const { config } = useTenant();
-  const sub = config.tenant.subdomain;
-  return useQuery({
+/** Restaurants de l'enseigne : mêmes clé et requête pour l'écran et le chargement au lancement. */
+export const restaurantsQuery = (sub: string) =>
+  queryOptions({
     queryKey: ['restaurants', sub],
     queryFn: () => apiGet(`/v1/tenants/${sub}/restaurants`, restaurantListSchema),
+  });
+
+/** Carte d'un restaurant au prix d'un mode : partagée par les écrans et le chargement au lancement. */
+export const menuQuery = (sub: string, restaurantId: string, mode: OrderMode) =>
+  queryOptions({
+    queryKey: ['menu', sub, restaurantId, mode],
+    queryFn: () =>
+      apiGet(`/v1/tenants/${sub}/restaurants/${restaurantId}/menu?mode=${mode}`, menuSchema),
+    staleTime: 60_000,
+  });
+
+export function useRestaurants() {
+  const { config } = useTenant();
+  return useQuery({
+    ...restaurantsQuery(config.tenant.subdomain),
     select: (data) => data.restaurants,
   });
 }
@@ -44,13 +59,8 @@ export function useRestaurants() {
 export function useMenu(restaurantId: string) {
   const { config } = useTenant();
   const { cart } = useCart();
-  const sub = config.tenant.subdomain;
-  const mode = cart.setup.mode;
   return useQuery({
-    queryKey: ['menu', sub, restaurantId, mode],
-    queryFn: () =>
-      apiGet(`/v1/tenants/${sub}/restaurants/${restaurantId}/menu?mode=${mode}`, menuSchema),
-    staleTime: 60_000,
+    ...menuQuery(config.tenant.subdomain, restaurantId, cart.setup.mode),
     enabled: restaurantId.length > 0,
   });
 }
