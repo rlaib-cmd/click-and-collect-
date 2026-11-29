@@ -140,25 +140,22 @@ export function toSplash360Commande(
   const timeZone = options.timeZone ?? 'Europe/Paris';
   const mode = order.mode === 'delivery' ? 'livraison' : 'emporter';
   const t = order.totals;
-  // Cadeau fidélité : remise existante sur un article (le premier du produit offert), envoyée
-  // comme remise d'article pour que la caisse ne lui applique pas une promotion de catalogue.
-  const rewardProductId = order.loyalty?.rewardProductId ?? null;
-  const rewardLine =
-    t.discountCents > 0 && rewardProductId
-      ? order.lines.findIndex((l) => l.productId === rewardProductId && l.quantity > 0)
-      : -1;
+  // Cadeaux fidélité : une remise d'article par cadeau (lot 28), sur une unité du produit offert,
+  // pour que la caisse ne lui applique pas une promotion de catalogue.
+  const gifts =
+    t.discountCents > 0
+      ? giftsByLine(order, t.discountCents)
+      : { byLine: new Map<number, number[]>(), unplaced: 0 };
   const items = order.lines.map((line, index) => {
     const optionsCents = line.options.reduce((sum, o) => sum + o.priceCents, 0);
     const modificateurs = [
-      ...(index === rewardLine
-        ? [
-            itemDiscount(
-              'loyalty',
-              LOYALTY_GIFT_NAME,
-              itemPercentLabel(t.discountCents, line.unitPriceCents),
-            ),
-          ]
-        : []),
+      ...(gifts.byLine.get(index) ?? []).map((discountCents: number) =>
+        itemDiscount(
+          'loyalty',
+          LOYALTY_GIFT_NAME,
+          itemPercentLabel(discountCents, line.unitPriceCents),
+        ),
+      ),
       // Promotions de catalogue : une entrée par article remisé, nom exact de la règle.
       ...(line.discounts ?? []).flatMap((d) =>
         Array.from({ length: d.units }, () => itemDiscount('bogo', d.name, d.percentLabel)),
@@ -188,9 +185,9 @@ export function toSplash360Commande(
 
   const adjustments = order.catalogAdjustments ?? [];
   const modificateurs: Splash360Commande['modificateurs'] = [
-    // Ancienne commande sans produit offert connu : remise sur la commande, comme avant.
-    ...(t.discountCents > 0 && rewardLine < 0
-      ? [{ type: 'discount' as const, valeur: eurosLabel(t.discountCents), nom: LOYALTY_GIFT_NAME }]
+    // Cadeau sans article connu au panier (ancienne commande) : remise sur la commande.
+    ...(gifts.unplaced > 0
+      ? [{ type: 'discount' as const, valeur: eurosLabel(gifts.unplaced), nom: LOYALTY_GIFT_NAME }]
       : []),
     // Une seule remise sur la commande : le code promo du client, sinon la règle de catalogue.
     ...(t.promoDiscountCents > 0
@@ -326,4 +323,31 @@ export function splash360SalesSource(client: Splash360Client): SalesSource {
       }
     },
   };
+}
+
+/**
+ * Remises des cadeaux par ligne (lot 28) : même répartition qu'au calcul (`applyRewards`), une
+ * unité libre du produit offert par cadeau, dans l'ordre du panier. Un cadeau sans article
+ * (commande d'avant le lot 11) reste une remise sur la commande.
+ */
+function giftsByLine(
+  order: OrderDetail,
+  discountCents: number,
+): {
+  readonly byLine: Map<number, number[]>;
+  readonly unplaced: number;
+} {
+  const byLine = new Map<number, number[]>();
+  const free = order.lines.map((l) => Math.max(0, l.quantity));
+  let placed = 0;
+  for (const gift of order.loyalty?.rewards ?? []) {
+    const line = order.lines.findIndex(
+      (l, i) => l.productId === gift.productId && (free[i] ?? 0) > 0,
+    );
+    if (line < 0) continue;
+    free[line] = (free[line] ?? 0) - 1;
+    placed += gift.discountCents;
+    byLine.set(line, [...(byLine.get(line) ?? []), gift.discountCents]);
+  }
+  return { byLine, unplaced: Math.max(0, discountCents - placed) };
 }

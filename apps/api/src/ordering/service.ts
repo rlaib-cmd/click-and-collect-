@@ -5,7 +5,11 @@ import {
   applyCatalogRules,
   applyCatalogToTotals,
   applyPromo,
-  applyReward,
+  applyRewards,
+  rewardUnitsByLine,
+  type AppliedReward,
+  type RewardChoice,
+  type LoyaltyReward,
   EMPTY_CATALOG_RESULT,
   normalizePromoCode,
   asapAvailability,
@@ -133,12 +137,10 @@ export type QuoteResult =
         /** Solde lu chez le fournisseur de fidélité (recontrôle des réservations sous verrou). */
         readonly balance: number;
         readonly pointsEarned: number;
-        readonly reward: {
-          readonly id: string;
-          readonly costPoints: number;
-          /** Produit offert, choisi dans le palier (lot 11). */
-          readonly productId: string;
-        } | null;
+        /** Cadeaux appliqués (lot 28) : un article offert chacun, dans l'ordre du choix. */
+        readonly rewards: readonly AppliedReward[];
+        /** Points dépensés : somme des paliers choisis (0 sans cadeau). */
+        readonly rewardPoints: number;
       } | null;
       /** Code promo appliqué (lot 11, ADR 0015). */
       readonly promo: { readonly id: string; readonly code: string } | null;
@@ -247,41 +249,41 @@ export async function quote(
       issues.push({ code: 'loyalty_session_invalid' });
     } else {
       loyaltyProgram = program;
-      let reward: { id: string; costPoints: number; productId: string } | null = null;
-      if (request.loyalty.rewardId) {
-        const chosen = program.rewards.find((r) => r.id === request.loyalty?.rewardId);
-        const categoryOf = (id: string) =>
-          menu.products.find((p) => p.id === id)?.categoryId ?? null;
-        // Sans choix explicite (anciennes versions), le premier produit éligible présent au panier.
-        const productId =
-          request.loyalty.rewardProductId ??
-          (chosen
-            ? request.lines.find((l) =>
-                rewardIncludes(chosen, l.productId, categoryOf(l.productId)),
-              )?.productId
-            : undefined) ??
-          chosen?.productIds[0] ??
-          '';
-        if (!chosen) issues.push({ code: 'unknown_reward' });
-        else if (totals && priced.ok) {
-          // Les points d'un cadeau déjà choisi dans une commande en cours sont réservés (ADR 0013).
-          const holds = await deps.ordering.rewardHolds(tenant.id, member.id, idempotencyKey);
-          const applied = applyReward({
-            totals,
-            lines: priced.lines,
-            reward: chosen,
-            productId,
-            productCategoryId: categoryOf(productId),
-            balance: availablePoints(member.points, reservedRewardPoints(holds, now)),
+      let rewards: readonly AppliedReward[] = [];
+      let rewardPoints = 0;
+      const categoryOf = (id: string) => menu.products.find((p) => p.id === id)?.categoryId ?? null;
+      const requested = requestedRewards(request, program.rewards, categoryOf);
+      if (requested.unknown) issues.push({ code: 'unknown_reward' });
+      else if (requested.choices.length > 0 && totals && priced.ok) {
+        // Les points des cadeaux déjà choisis dans une commande en cours sont réservés (ADR 0013).
+        const holds = await deps.ordering.rewardHolds(tenant.id, member.id, idempotencyKey);
+        const applied = applyRewards({
+          totals,
+          lines: priced.lines,
+          choices: requested.choices,
+          balance: availablePoints(member.points, reservedRewardPoints(holds, now)),
+        });
+        if (applied.ok) {
+          totals = applied.totals;
+          rewards = applied.applied;
+          rewardPoints = applied.costPoints;
+        } else
+          issues.push({
+            code: applied.error,
+            ...(applied.productId !== undefined ? { productId: applied.productId } : {}),
           });
-          if (applied.ok) {
-            totals = applied.totals;
-            reward = { id: chosen.id, costPoints: chosen.costPoints, productId };
-          } else issues.push({ code: applied.error, productId });
-        }
       }
+      // Code promo et cadeaux ne se cumulent pas (lot 28, ADR 0036).
+      if (requested.choices.length > 0 && request.promoCode)
+        issues.push({ code: 'promo_not_with_rewards' });
       // Points gagnés : calculés à la fin, sur le montant payé (promotions et code compris).
-      loyalty = { memberId: member.id, balance: member.points, pointsEarned: 0, reward };
+      loyalty = {
+        memberId: member.id,
+        balance: member.points,
+        pointsEarned: 0,
+        rewards,
+        rewardPoints,
+      };
     }
   } else if (request.loyalty && !deps.loyalty) {
     issues.push({ code: 'loyalty_session_invalid' });
@@ -292,15 +294,12 @@ export async function quote(
   // du client est une remise sur la commande déjà présente : aucune remise commande de règle.
   let catalog: CatalogResult = EMPTY_CATALOG_RESULT;
   if (totals && priced.ok) {
-    const rewardLine = loyalty?.reward
-      ? priced.lines.findIndex((l) => l.productId === loyalty?.reward?.productId && l.quantity > 0)
-      : -1;
     catalog = applyCatalogRules({
       lines: priced.lines,
       rules: menu.catalogRules,
       mode: request.mode,
       now,
-      reservedUnits: rewardLine >= 0 ? [{ line: rewardLine, units: 1 }] : [],
+      reservedUnits: rewardUnitsByLine(loyalty?.rewards ?? []),
       alreadyDiscountedCents: totals.discountCents,
       orderDiscountTaken: Boolean(request.promoCode),
     });
@@ -309,9 +308,9 @@ export async function quote(
     else issues.push({ code: applied.error });
   }
 
-  // Code promo (ADR 0015) : après la récompense et les promotions de catalogue.
+  // Code promo (ADR 0015) : après les promotions de catalogue ; jamais avec des cadeaux (lot 28).
   let promo: { id: string; code: string } | null = null;
-  if (request.promoCode && tenant && totals) {
+  if (request.promoCode && tenant && totals && !loyalty?.rewards.length) {
     const code = normalizePromoCode(request.promoCode);
     const found = code ? await deps.ordering.findPromo(tenant.id, code) : null;
     const alreadyUsed =
@@ -348,4 +347,35 @@ export async function quote(
     promo,
     catalog,
   };
+}
+
+/**
+ * Cadeaux demandés : la liste `rewards` (lot 28) ou, pour les versions d'avant, le cadeau unique
+ * (`rewardId` et `rewardProductId`, sinon le premier produit éligible du panier).
+ */
+function requestedRewards(
+  request: QuoteRequest,
+  tiers: readonly LoyaltyReward[],
+  categoryOf: (productId: string) => string | null,
+): { readonly unknown: boolean; readonly choices: readonly RewardChoice[] } {
+  const loyalty = request.loyalty;
+  if (!loyalty) return { unknown: false, choices: [] };
+  const asked: { rewardId: string; productId: string | null }[] =
+    loyalty.rewards ??
+    (loyalty.rewardId
+      ? [{ rewardId: loyalty.rewardId, productId: loyalty.rewardProductId ?? null }]
+      : []);
+  const choices: RewardChoice[] = [];
+  for (const a of asked) {
+    const reward = tiers.find((r) => r.id === a.rewardId);
+    if (!reward) return { unknown: true, choices: [] };
+    const productId =
+      a.productId ??
+      request.lines.find((l) => rewardIncludes(reward, l.productId, categoryOf(l.productId)))
+        ?.productId ??
+      reward.productIds[0] ??
+      '';
+    choices.push({ reward, productId, productCategoryId: categoryOf(productId) });
+  }
+  return { unknown: false, choices };
 }
