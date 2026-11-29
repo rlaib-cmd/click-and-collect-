@@ -151,6 +151,7 @@ export function testSetup(overrides: Partial<AppDeps> = {}) {
         tagline: 'Napolitaine',
         style: DEFAULT_STYLE,
         loyaltyColor: null,
+        heroImageUrl: null,
       },
     },
     {

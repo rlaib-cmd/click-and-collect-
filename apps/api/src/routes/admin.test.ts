@@ -221,7 +221,8 @@ describe('design, carte et réglages', () => {
     const config = tenantConfigSchema.parse(
       await (await setup.app.request('/v1/tenants/bella/config')).json(),
     );
-    expect(config.theme).toEqual(theme);
+    // Design envoyé sans visuel d'accueil (ancien back-office) : null par défaut (ADR 0035).
+    expect(config.theme).toEqual({ ...theme, heroImageUrl: null });
     expect(
       (
         await setup.app.request('/v1/admin/theme/draft', {

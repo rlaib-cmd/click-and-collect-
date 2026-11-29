@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 
 /** Taille maximale d'un logo téléversé (lot 12). */
 export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+/** Taille maximale du visuel d'accueil (affiche portrait, ADR 0035). */
+export const MAX_HERO_BYTES = 3 * 1024 * 1024;
 
 export type LogoFormat = 'png' | 'jpeg' | 'webp';
 
@@ -31,17 +33,23 @@ export type LogoCheck =
   | { readonly ok: true; readonly format: LogoFormat }
   | { readonly ok: false; readonly error: 'logo_empty' | 'logo_too_large' | 'logo_unsupported' };
 
-export function checkLogo(bytes: Uint8Array): LogoCheck {
+/** Contrôle d'une image de marque : non vide, sous `maxBytes`, PNG, JPEG ou WebP réel. */
+export function checkLogo(bytes: Uint8Array, maxBytes: number = MAX_LOGO_BYTES): LogoCheck {
   if (bytes.length === 0) return { ok: false, error: 'logo_empty' };
-  if (bytes.length > MAX_LOGO_BYTES) return { ok: false, error: 'logo_too_large' };
+  if (bytes.length > maxBytes) return { ok: false, error: 'logo_too_large' };
   const format = sniffLogo(bytes);
   return format ? { ok: true, format } : { ok: false, error: 'logo_unsupported' };
 }
 
 /** Chemin de stockage : dossier de l'enseigne, nom tiré du contenu (pas d'écrasement, cache sûr). */
-export function logoPath(tenantId: string, bytes: Uint8Array, format: LogoFormat): string {
+export function logoPath(
+  tenantId: string,
+  bytes: Uint8Array,
+  format: LogoFormat,
+  kind: 'logo' | 'hero' = 'logo',
+): string {
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-  return `${tenantId}/logo-${hash}.${format === 'jpeg' ? 'jpg' : format}`;
+  return `${tenantId}/${kind}-${hash}.${format === 'jpeg' ? 'jpg' : format}`;
 }
 
 /** Stockage des fichiers de marque (Supabase Storage côté serveur). */

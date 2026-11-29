@@ -64,6 +64,7 @@ export function createMemoryAdminStore(input: {
         tagline: null,
         style: DEFAULT_STYLE,
         loyaltyColor: null,
+        heroImageUrl: null,
       },
     ]),
   );

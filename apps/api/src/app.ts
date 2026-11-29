@@ -35,7 +35,7 @@ import { purgeProximityEvents } from './proximity/service';
 import { posRoutes } from './routes/pos';
 import type { TokenVerifier } from './admin/auth';
 import { adminRoutes, type AdminRoutesDeps, type Splash360Probe } from './routes/admin';
-import { MAX_LOGO_BYTES, type AssetStorage } from './admin/logo';
+import { MAX_HERO_BYTES, MAX_LOGO_BYTES, type AssetStorage } from './admin/logo';
 import type { MenuPhotos } from './menu-photos/mirror';
 import type { GeoProvider } from './geo';
 import { createHmac } from 'node:crypto';
@@ -205,6 +205,12 @@ export function createApp(input: AppDeps) {
   // Photo « Ambassadeur » (lot 17) : 4 Mo d'image, soit environ 5,4 Mo une fois en base64.
   // Photo du ticket de caisse (lot 20) : même limite.
   const PHOTO_PATH = /^\/v1\/tenants\/[^/]+\/ambassador\/(?:photo-check|ticket-photo)$/;
+  // Visuel d'accueil (ADR 0035) : 3 Mo, contrôlé aussi par la route.
+  const HERO_PATH = '/v1/admin/theme/hero';
+  const heroBodies = bodyLimit({
+    maxSize: MAX_HERO_BYTES + 1024,
+    onError: (c) => apiError(c, 'payload_too_large', 'Visuel trop lourd : 3 Mo maximum'),
+  });
   const photoBodies = bodyLimit({
     maxSize: Math.ceil((MAX_PHOTO_BYTES * 4) / 3) + 4096,
     onError: (c) => apiError(c, 'payload_too_large', 'Photo trop lourde : 4 Mo maximum'),
@@ -212,9 +218,11 @@ export function createApp(input: AppDeps) {
   app.use('/v1/*', (c, next) =>
     (c.req.path === LOGO_PATH
       ? logoBodies
-      : PHOTO_PATH.test(c.req.path)
-        ? photoBodies
-        : smallBodies)(c, next),
+      : c.req.path === HERO_PATH
+        ? heroBodies
+        : PHOTO_PATH.test(c.req.path)
+          ? photoBodies
+          : smallBodies)(c, next),
   );
   const origins = deps.corsOrigins ?? '*';
   app.use(
