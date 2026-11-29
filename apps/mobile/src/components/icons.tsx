@@ -25,7 +25,7 @@ export type IconName =
 export function Icon({ name, color, size = 24 }: { name: IconName; color: string; size?: number }) {
   const common = { stroke: color, strokeWidth: 2, fill: 'none' } as const;
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden>
+    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       {name === 'home' ? <Path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z" {...common} /> : null}
       {name === 'gift' ? (
         <>

@@ -133,7 +133,7 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
               { color: current === ORDER_TAB ? palette.text : palette.textMuted },
             ]}
             numberOfLines={1}
-            accessibilityElementsHidden
+            aria-hidden
             importantForAccessibility="no"
           >
             {messages.tabs.order}
@@ -161,13 +161,7 @@ function NotchedBackground({ width, height }: { width: number; height: number })
     `C ${c - NOTCH_CURVE} 0.5 ${c - NOTCH_CURVE} ${NOTCH_DEPTH} ${c} ${NOTCH_DEPTH} ` +
     `S ${c + NOTCH_CURVE} 0.5 ${c + NOTCH_HALF} 0.5 H ${width}`;
   return (
-    <Svg
-      width={width}
-      height={height}
-      style={styles.notch}
-      pointerEvents="none"
-      accessibilityElementsHidden
-    >
+    <Svg width={width} height={height} style={styles.notch} pointerEvents="none" aria-hidden>
       <Path d={`${edge} V ${height} H 0 Z`} fill={palette.background} />
       <Path d={edge} fill="none" stroke={palette.border} strokeWidth={1} />
     </Svg>

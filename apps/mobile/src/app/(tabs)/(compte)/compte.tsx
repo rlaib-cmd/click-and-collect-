@@ -114,7 +114,7 @@ export default function AccountScreen() {
         <Card style={styles.profile}>
           <View
             style={[styles.avatar, { backgroundColor: palette.text }]}
-            accessibilityElementsHidden
+            aria-hidden
             importantForAccessibility="no-hide-descendants"
           >
             <Text style={[styles.initials, strongText(style), { color: onInk(palette) }]}>

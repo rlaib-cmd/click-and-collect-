@@ -33,11 +33,7 @@ export function CheckerBand() {
     </View>
   );
   return (
-    <View
-      style={styles.band}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <View style={styles.band} aria-hidden importantForAccessibility="no-hide-descendants">
       {row(0)}
       {row(1)}
     </View>

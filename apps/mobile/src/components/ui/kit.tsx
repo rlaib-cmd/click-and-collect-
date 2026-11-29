@@ -121,7 +121,7 @@ export function Ticket({
       </View>
       <View
         style={[styles.perforation, { backgroundColor: stubColor ?? paper }]}
-        accessibilityElementsHidden
+        aria-hidden
         importantForAccessibility="no-hide-descendants"
       >
         <View style={[styles.perforationTop, { backgroundColor: paper }]} />

@@ -117,11 +117,7 @@ export function OrderProgress({
   const view = trackingView(order);
   if (view.cancelled || view.awaitingPayment) return null;
   return (
-    <View
-      style={styles.progress}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <View style={styles.progress} aria-hidden importantForAccessibility="no-hide-descendants">
       {view.steps.map((s) => (
         <View
           key={s.key}
