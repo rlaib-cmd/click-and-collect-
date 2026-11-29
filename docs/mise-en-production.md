@@ -182,8 +182,8 @@ fonction `api` qui les utilise) :
 | `20261201000000_loyalty_member_consents.sql` | Consentements RGPD du club (ADR 0032) — **appliquée en production le 29/11** |
 | `20261202000000_legal_documents.sql` | Documents légaux versionnés (lot 27, ADR 0033) — **appliquée en production le 29/11** |
 | `20261203000000_menu_photo_mirrors.sql` | Photos de la carte allégées (ADR 0034) — **appliquée en production le 29/11** |
-| `20261204000000_theme_hero_image.sql` | Visuel d'accueil de l'enseigne (ADR 0035) — recette |
-| `20261205000000_order_loyalty_rewards.sql` | Plusieurs cadeaux par commande (lot 28, ADR 0036) — recette |
+| `20261204000000_theme_hero_image.sql` | Visuel d'accueil de l'enseigne (ADR 0035) — **appliquée en production le 29/11** |
+| `20261205000000_order_loyalty_rewards.sql` | Plusieurs cadeaux par commande (lot 28, ADR 0036) — **appliquée en production le 29/11** |
 
 **2. Secrets de la fonction `api` en production** (Supabase → Edge Functions → Secrets ; jamais
 dans le dépôt ni par message) :
