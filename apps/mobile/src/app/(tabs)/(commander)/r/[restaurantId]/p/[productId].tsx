@@ -87,7 +87,7 @@ export default function ProductScreen() {
       note: note.trim() || null,
     });
     if (reward) {
-      dispatch({ type: 'setReward', reward: { rewardId: reward, productId: product.id } });
+      dispatch({ type: 'addReward', reward: { rewardId: reward, productId: product.id } });
       router.navigate('/cart');
       return;
     }

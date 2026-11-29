@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { computeTotals } from './fees';
 import {
-  applyReward,
+  applyRewards,
   rewardIncludes,
+  rewardUnitsByLine,
   nextReward,
   availablePoints,
   PENDING_PAYMENT_HOLD_MS,
@@ -14,6 +15,22 @@ import { cents } from './money';
 import type { PricedLine } from './pricing';
 
 const rules = { pointsPerEuro: 10 };
+
+/** Un seul cadeau : la forme d'avant le lot 28. */
+function applyReward(input: {
+  totals: Parameters<typeof applyRewards>[0]['totals'];
+  lines: Parameters<typeof applyRewards>[0]['lines'];
+  reward: LoyaltyReward;
+  productId: string;
+  productCategoryId?: string | null;
+  balance: number;
+}) {
+  const { reward, productId, productCategoryId, ...rest } = input;
+  return applyRewards({
+    ...rest,
+    choices: [{ reward, productId, productCategoryId: productCategoryId ?? null }],
+  });
+}
 const fries: LoyaltyReward = {
   id: 'rw-sides',
   name: 'Un side offert',
@@ -94,6 +111,7 @@ describe('récompense « produit offert »', () => {
     ).toEqual({
       ok: false,
       error: 'reward_product_missing',
+      productId: 'frites',
     });
     const withFries = [line('frites', 350)];
     expect(
@@ -107,7 +125,7 @@ describe('récompense « produit offert »', () => {
     ).toEqual({ ok: false, error: 'insufficient_points' });
   });
 
-  it('garde les frais de livraison et exige un reste à payer encaissable', () => {
+  it('garde les frais de livraison et permet une commande entièrement offerte', () => {
     const lines = [line('frites', 2000)];
     const r = applyReward({
       totals: totalsFor(lines, 'delivery'),
@@ -117,31 +135,16 @@ describe('récompense « produit offert »', () => {
       balance: 1000,
     });
     expect(r.ok && r.totals.totalCents).toBe(299);
-    // Seulement le produit offert, à emporter : rien à payer, donc refusé.
+    // Seulement le produit offert, à emporter : commande à 0 € (lot 28).
     const alone = [line('frites', 350)];
-    expect(
-      applyReward({
-        totals: totalsFor(alone),
-        lines: alone,
-        reward: fries,
-        productId: 'frites',
-        balance: 1000,
-      }),
-    ).toEqual({
-      ok: false,
-      error: 'reward_needs_paid_items',
+    const r0 = applyReward({
+      totals: totalsFor(alone),
+      lines: alone,
+      reward: fries,
+      productId: 'frites',
+      balance: 1000,
     });
-    // 0,50 € restant : accepté.
-    const withExtra = [line('frites', 350), line('sauce', 50)];
-    expect(
-      applyReward({
-        totals: totalsFor(withExtra),
-        lines: withExtra,
-        reward: fries,
-        productId: 'frites',
-        balance: 1000,
-      }).ok,
-    ).toBe(true);
+    expect(r0.ok && r0.totals.totalCents).toBe(0);
   });
 });
 
@@ -168,7 +171,7 @@ describe('paliers de cadeaux au choix', () => {
         productId: 'burger',
         balance: 900,
       }),
-    ).toEqual({ ok: false, error: 'reward_product_not_eligible' });
+    ).toEqual({ ok: false, error: 'reward_product_not_eligible', productId: 'burger' });
   });
 
   it('indique le prochain palier et les points manquants', () => {
@@ -256,7 +259,7 @@ describe('palier par catégories (lot 16)', () => {
     const lines = [
       { productId: 'pepsi', quantity: 1, basePriceCents: cents(250) },
       { productId: 'burger', quantity: 1, basePriceCents: cents(1250) },
-    ] as unknown as Parameters<typeof applyReward>[0]['lines'];
+    ] as unknown as Parameters<typeof applyRewards>[0]['lines'];
     const reward = {
       id: 'r',
       name: 'Boisson',
@@ -283,6 +286,112 @@ describe('palier par catégories (lot 16)', () => {
         productCategoryId: 'cat-burgers',
         balance: 600,
       }),
-    ).toEqual({ ok: false, error: 'reward_product_not_eligible' });
+    ).toEqual({ ok: false, error: 'reward_product_not_eligible', productId: 'burger' });
+  });
+});
+
+describe('plusieurs cadeaux dans une commande (lot 28)', () => {
+  const drink: LoyaltyReward = {
+    id: 'rw-drink',
+    name: 'Une boisson offerte',
+    costPoints: 150,
+    productIds: ['coca'],
+  };
+  const menu: LoyaltyReward = {
+    id: 'rw-menu',
+    name: 'Un menu offert',
+    costPoints: 300,
+    productIds: ['menu'],
+  };
+
+  it('additionne des cadeaux de paliers différents dans la limite du solde', () => {
+    const lines = [line('menu', 1190), line('coca', 300), line('frites', 350)];
+    const totals = totalsFor(lines);
+    const r = applyRewards({
+      totals,
+      lines,
+      choices: [
+        { reward: menu, productId: 'menu' },
+        { reward: drink, productId: 'coca' },
+      ],
+      balance: 450,
+    });
+    expect(r).toMatchObject({ ok: true, discountCents: 1490, costPoints: 450 });
+    if (r.ok) {
+      expect(r.totals.totalCents).toBe(350);
+      expect(r.applied.map((a) => [a.rewardId, a.line, a.discountCents])).toEqual([
+        ['rw-menu', 0, 1190],
+        ['rw-drink', 1, 300],
+      ]);
+    }
+  });
+
+  it('refuse quand la somme des paliers dépasse le solde', () => {
+    const lines = [line('menu', 1190), line('coca', 300)];
+    expect(
+      applyRewards({
+        totals: totalsFor(lines),
+        lines,
+        choices: [
+          { reward: menu, productId: 'menu' },
+          { reward: drink, productId: 'coca' },
+        ],
+        balance: 449,
+      }),
+    ).toEqual({ ok: false, error: 'insufficient_points' });
+  });
+
+  it('prend deux fois le même cadeau s’il y a deux unités au panier', () => {
+    const two = [line('menu', 1190, [], 2)];
+    const r = applyRewards({
+      totals: totalsFor(two),
+      lines: two,
+      choices: [
+        { reward: menu, productId: 'menu' },
+        { reward: menu, productId: 'menu' },
+      ],
+      balance: 600,
+    });
+    expect(r.ok && [r.totals.totalCents, r.costPoints]).toEqual([0, 600]);
+    if (r.ok) expect(rewardUnitsByLine(r.applied)).toEqual([{ line: 0, units: 2 }]);
+    // Une seule unité : le second cadeau n'a pas d'article.
+    const one = [line('menu', 1190)];
+    expect(
+      applyRewards({
+        totals: totalsFor(one),
+        lines: one,
+        choices: [
+          { reward: menu, productId: 'menu' },
+          { reward: menu, productId: 'menu' },
+        ],
+        balance: 600,
+      }),
+    ).toEqual({ ok: false, error: 'reward_product_missing', productId: 'menu' });
+  });
+
+  it('répartit les cadeaux sur plusieurs lignes du même produit', () => {
+    const lines = [line('menu', 1190, [100]), line('menu', 1190, [200])];
+    const r = applyRewards({
+      totals: totalsFor(lines),
+      lines,
+      choices: [
+        { reward: menu, productId: 'menu' },
+        { reward: menu, productId: 'menu' },
+      ],
+      balance: 600,
+    });
+    // Options toujours payées : 1 € + 2 €.
+    expect(r.ok && r.totals.totalCents).toBe(300);
+    if (r.ok) expect(r.applied.map((a) => a.line)).toEqual([0, 1]);
+  });
+
+  it('sans cadeau, ne change rien', () => {
+    const lines = [line('menu', 1190)];
+    const totals = totalsFor(lines);
+    expect(applyRewards({ totals, lines, choices: [], balance: 0 })).toMatchObject({
+      ok: true,
+      totals,
+      costPoints: 0,
+    });
   });
 });

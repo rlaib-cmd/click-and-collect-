@@ -256,6 +256,9 @@ describe('toSplash360Commande', () => {
           rewardId: 'rw',
           rewardPoints: 100,
           rewardProductId: 'prd1826',
+          rewards: [
+            { rewardId: 'rw', name: '', productId: 'prd1826', costPoints: 100, discountCents: 350 },
+          ],
           settled: false,
         },
       }),
@@ -281,6 +284,9 @@ describe('toSplash360Commande', () => {
           rewardId: 'rw',
           rewardPoints: 100,
           rewardProductId: 'prd87',
+          rewards: [
+            { rewardId: 'rw', name: '', productId: 'prd87', costPoints: 100, discountCents: 1190 },
+          ],
           settled: false,
         },
       }),
@@ -288,6 +294,43 @@ describe('toSplash360Commande', () => {
     );
     // Prix de base 11,90 € offert sur un article à 12,90 € (option comprise).
     expect(burger.items[0]?.modificateurs?.[0]?.valeur).toBe('92.25%');
+  });
+
+  it('plusieurs cadeaux : une remise d’article par cadeau, sur leurs lignes (lot 28)', () => {
+    const c = toSplash360Commande(
+      order({
+        totals: { ...order().totals, discountCents: cents(1490) },
+        loyalty: {
+          memberId: 'm1',
+          rewardId: 'rw-menu',
+          rewardPoints: 450,
+          rewardProductId: 'prd87',
+          rewards: [
+            {
+              rewardId: 'rw-menu',
+              name: 'Menu',
+              productId: 'prd87',
+              costPoints: 300,
+              discountCents: 1190,
+            },
+            {
+              rewardId: 'rw-side',
+              name: 'Side',
+              productId: 'prd1826',
+              costPoints: 150,
+              discountCents: 300,
+            },
+          ],
+          settled: false,
+        },
+      }),
+      { feeVatRate: 0.2 },
+    );
+    expect(c.items.map((i) => i.modificateurs?.map((m) => [m.origin, m.valeur]))).toEqual([
+      [['loyalty', '92.25%']],
+      [['loyalty', '100%']],
+    ]);
+    expect(c.modificateurs.map((m) => m.nom)).not.toContain('Cadeau fidélité');
   });
 
   it('heure choisie dans `scheduledAt` (heure de Paris, décalage compris) ; rien pour « dès que possible »', () => {

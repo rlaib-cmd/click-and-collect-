@@ -178,9 +178,14 @@ export function createDemoLoyaltyProvider(
         orderId: s.orderId,
         earn:
           s.earnPoints > 0 ? { points: s.earnPoints, label: `Commande n° ${s.orderNumber}` } : null,
-        redeem: s.reward
-          ? { points: s.reward.costPoints, label: `Récompense : ${s.reward.name}` }
-          : null,
+        // Démonstration : un seul mouvement pour tous les cadeaux de la commande.
+        redeem:
+          s.rewards.length > 0
+            ? {
+                points: s.rewards.reduce((sum, r) => sum + r.costPoints, 0),
+                label: `Récompense : ${s.rewards.map((r) => r.name).join(' + ')}`,
+              }
+            : null,
       }),
   };
 }

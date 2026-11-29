@@ -182,11 +182,17 @@ describe('club fidélité', () => {
       pointsEarned: 105,
       rewardId: 'rw-tiramisu',
       rewardProductId: 'p-tiramisu',
+      rewards: [
+        { rewardId: 'rw-tiramisu', productId: 'p-tiramisu', costPoints: 100, discountCents: 650 },
+      ],
+      rewardPoints: 100,
     });
     expect(quoteSchema.parse(await (await quote(null)).json()).loyalty).toEqual({
       pointsEarned: 170,
       rewardId: null,
       rewardProductId: null,
+      rewards: [],
+      rewardPoints: 0,
     });
 
     const issues = async (res: Response) =>
@@ -591,5 +597,144 @@ describe('e-mail facultatif à la commande (ADR 0013)', () => {
     const res = await post(s, '/orders', request);
     expect(res.status).toBe(201);
     expect(s.notifications.emails).toEqual([]);
+  });
+});
+
+describe('plusieurs cadeaux dans une commande (lot 28)', () => {
+  /** Club Bella avec 1 000 points de bienvenue : de quoi prendre les deux paliers. */
+  function richSetup(payOnSite = false) {
+    const rich = new Map<string, LoyaltyProgram>([
+      [
+        'S360-DEMO-BELLA',
+        { ...(programs.get('S360-DEMO-BELLA') as LoyaltyProgram), welcomePoints: 1000 },
+      ],
+    ]);
+    let n = 0;
+    const loyalty = createDemoLoyaltyProvider(
+      createMemoryDemoLoyaltyStore(),
+      () => `carte-${++n}-0000-0000-0000`,
+      rich,
+    );
+    const s = testSetup({ loyalty, loyaltyDemoLogin: true });
+    const getConfig = s.backend.ordering.getConfig.bind(s.backend.ordering);
+    s.backend.ordering.getConfig = async (tenantId, restaurantId) => {
+      const config = await getConfig(tenantId, restaurantId);
+      return config ? { ...config, payOnSiteEnabled: payOnSite } : null;
+    };
+    return s;
+  }
+  const both = (memberToken: string, key: string, extra: Partial<PlaceOrderRequest> = {}) => ({
+    ...order(memberToken, null, key),
+    loyalty: {
+      memberToken,
+      rewardId: null,
+      rewards: [
+        { rewardId: 'rw-pizza', productId: 'p-margherita' },
+        { rewardId: 'rw-tiramisu', productId: 'p-tiramisu' },
+      ],
+    },
+    ...extra,
+  });
+  const quoteOf = (s: ReturnType<typeof richSetup>, body: PlaceOrderRequest) => {
+    const { restaurantId: _r, customer: _c, idempotencyKey: _k, acceptedTerms: _a, ...q } = body;
+    return s.app.request(`${base}/restaurants/${BELLA_RESTO}/quote`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify(q),
+    });
+  };
+  const codes = async (res: Response) =>
+    ((await res.json()) as { error: { issues: { code: string }[] } }).error.issues.map(
+      (i) => i.code,
+    );
+
+  it('additionne des paliers différents dans la limite du solde, jusqu’à 0 €', async () => {
+    const s = richSetup();
+    const { memberToken } = await join(s);
+    const q = quoteSchema.parse(await (await quoteOf(s, both(memberToken, 'k'.repeat(16)))).json());
+    expect(q.totals).toMatchObject({ subtotalCents: 1700, discountCents: 1700, totalCents: 0 });
+    expect(q.loyalty).toMatchObject({
+      pointsEarned: 0,
+      rewardPoints: 1000,
+      rewards: [
+        { rewardId: 'rw-pizza', productId: 'p-margherita', costPoints: 900 },
+        { rewardId: 'rw-tiramisu', productId: 'p-tiramisu', costPoints: 100 },
+      ],
+    });
+    // Le même palier deux fois demande deux articles au panier.
+    const twice = both(memberToken, 'l'.repeat(16));
+    const res = await quoteOf(s, {
+      ...twice,
+      loyalty: {
+        memberToken,
+        rewardId: null,
+        rewards: [
+          { rewardId: 'rw-tiramisu', productId: 'p-tiramisu' },
+          { rewardId: 'rw-tiramisu', productId: 'p-tiramisu' },
+        ],
+      },
+    });
+    expect(await codes(res)).toEqual(['reward_product_missing']);
+  });
+
+  it('refuse les cadeaux au-delà du solde', async () => {
+    const s = setup();
+    const { memberToken } = await join(s);
+    expect(await codes(await quoteOf(s, both(memberToken, 'm'.repeat(16))))).toEqual([
+      'insufficient_points',
+    ]);
+  });
+
+  it('code promo et cadeaux ne se cumulent pas', async () => {
+    const s = richSetup();
+    const { memberToken } = await join(s);
+    const res = await quoteOf(s, both(memberToken, 'n'.repeat(16), { promoCode: 'BIENVENUE' }));
+    expect(await codes(res)).toEqual(['promo_not_with_rewards']);
+  });
+
+  it('commande entièrement offerte : sans paiement, confirmée et envoyée en caisse', async () => {
+    // Paiement sur place non proposé par le restaurant : une commande à 0 € passe quand même.
+    const s = richSetup(false);
+    const { memberToken } = await join(s);
+    const res = await post(s, '/orders', both(memberToken, 'cle-offerte-00000000001'));
+    expect(res.status).toBe(201);
+    const placed = placedOrderSchema.parse(await res.json());
+    expect(placed).toMatchObject({ status: 'confirmed', paymentMethod: 'on_site' });
+    expect(placed.totals.totalCents).toBe(0);
+    expect(s.pos.submitted).toEqual([placed.orderId]);
+    // Les 1 000 points sont réservés jusqu'à la remise.
+    const me = loyaltyMemberSchema.parse(
+      await (
+        await s.app.request(`${base}/loyalty/me`, {
+          headers: { Authorization: `Bearer ${memberToken}` },
+        })
+      ).json(),
+    );
+    expect(me).toMatchObject({ points: 1000, reservedPoints: 1000 });
+    const tracking = orderTrackingSchema.parse(
+      await (
+        await s.app.request(`${base}/orders/${placed.orderId}`, {
+          headers: { Authorization: `Bearer ${placed.accessToken}` },
+        })
+      ).json(),
+    );
+    expect(tracking.lines.map((l) => [l.gift, l.giftUnits])).toEqual([
+      [true, 1],
+      [true, 1],
+    ]);
+    // Remise : les deux cadeaux sont débités.
+    await s.app.request(`/v1/admin/orders/${placed.orderId}/status`, {
+      method: 'POST',
+      headers: { ...json, Authorization: `Bearer ${await sessionToken('gerant@bella.test')}` },
+      body: JSON.stringify({ status: 'completed' }),
+    });
+    const after = loyaltyMemberSchema.parse(
+      await (
+        await s.app.request(`${base}/loyalty/me`, {
+          headers: { Authorization: `Bearer ${memberToken}` },
+        })
+      ).json(),
+    );
+    expect(after).toMatchObject({ points: 0, reservedPoints: 0 });
   });
 });

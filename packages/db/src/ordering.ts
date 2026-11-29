@@ -157,12 +157,61 @@ export interface OrderLoyalty {
    * verrou du membre à la création (deux commandes simultanées ne prennent pas le même cadeau).
    */
   readonly balance?: number;
-  readonly reward: {
-    readonly id: string;
-    readonly costPoints: number;
-    /** Produit offert, choisi dans le palier (lot 11). */
-    readonly productId: string;
-  } | null;
+  /** Cadeaux de la commande (lot 28) : vide sans cadeau. */
+  readonly rewards: readonly OrderRewardRecord[];
+}
+
+/** Cadeau fidélité figé avec la commande (lot 28, ADR 0036). */
+export interface OrderRewardRecord {
+  readonly rewardId: string;
+  /** Nom du palier au moment de la commande. */
+  readonly name: string;
+  /** Produit offert, choisi dans le palier (lot 11). */
+  readonly productId: string;
+  readonly costPoints: number;
+  readonly discountCents: number;
+}
+
+/** Cadeaux lus en base ; commande d'avant le lot 28 : son cadeau unique. */
+export function readOrderRewards(
+  raw: unknown,
+  legacy: {
+    readonly rewardId: string | null;
+    readonly productId: string | null;
+    readonly points: number | null;
+    readonly discountCents: number;
+  },
+): OrderRewardRecord[] {
+  const list = Array.isArray(raw)
+    ? raw.flatMap((r: unknown): OrderRewardRecord[] => {
+        if (typeof r !== 'object' || r === null) return [];
+        const v = r as Record<string, unknown>;
+        return typeof v.rewardId === 'string' &&
+          typeof v.productId === 'string' &&
+          typeof v.costPoints === 'number' &&
+          typeof v.discountCents === 'number'
+          ? [
+              {
+                rewardId: v.rewardId,
+                name: typeof v.name === 'string' ? v.name : '',
+                productId: v.productId,
+                costPoints: v.costPoints,
+                discountCents: v.discountCents,
+              },
+            ]
+          : [];
+      })
+    : [];
+  if (list.length > 0 || !legacy.rewardId) return list;
+  return [
+    {
+      rewardId: legacy.rewardId,
+      name: '',
+      productId: legacy.productId ?? '',
+      costPoints: legacy.points ?? 0,
+      discountCents: legacy.discountCents,
+    },
+  ];
 }
 
 export interface OrderSummary {
@@ -494,7 +543,9 @@ export function createPostgresOrderingStore(sql: Sql): OrderingStore {
         // Verrou par restaurant : deux commandes ne peuvent pas prendre la dernière place d'un créneau.
         await tx`select id from public.restaurants where id = ${o.restaurantId} and tenant_id = ${o.tenantId} for update`;
         // Récompense : points réservés recontrôlés sous verrou du membre (audit du 25/11).
-        if (o.loyalty?.reward && o.loyalty.balance !== undefined) {
+        const rewardPoints = (o.loyalty?.rewards ?? []).reduce((sum, r) => sum + r.costPoints, 0);
+        const firstReward = o.loyalty?.rewards[0] ?? null;
+        if (firstReward && o.loyalty && o.loyalty.balance !== undefined) {
           await tx`select pg_advisory_xact_lock(hashtext(${`reward:${o.tenantId}:${o.loyalty.memberId}`}))`;
           const holds = await tx<{ status: OrderStatus; points: number; created_at: Date }[]>`
             select status, loyalty_reward_points as points, created_at from public.orders
@@ -505,7 +556,7 @@ export function createPostgresOrderingStore(sql: Sql): OrderingStore {
             holds.map((h) => ({ status: h.status, points: h.points, createdAt: h.created_at })),
             new Date(),
           );
-          if (reserved + o.loyalty.reward.costPoints > o.loyalty.balance)
+          if (reserved + rewardPoints > o.loyalty.balance)
             return { ok: false as const, error: 'insufficient_points' as const };
         }
 
@@ -558,15 +609,16 @@ export function createPostgresOrderingStore(sql: Sql): OrderingStore {
             delivery_address, delivery_zone_id, subtotal_cents, delivery_fee_cents, service_fee_cents, discount_cents,
             total_cents, idempotency_key, application_fee_cents, access_token_hash,
             loyalty_member_id, loyalty_reward_id, loyalty_reward_points, loyalty_reward_product_id,
-            promo_code, promo_discount_cents, catalog_discount_cents, catalog_fee_cents,
+            loyalty_rewards, promo_code, promo_discount_cents, catalog_discount_cents, catalog_fee_cents,
             catalog_adjustments, payment_method, status)
           values (${o.id}, ${o.tenantId}, ${o.restaurantId}, ${customer?.id ?? null}, ${counter?.n ?? 0}, ${o.mode},
             ${o.requestedSlot}, ${o.estimatedAt},
             ${o.deliveryAddress ? tx.json(o.deliveryAddress as unknown as Parameters<typeof tx.json>[0]) : null},
             ${o.deliveryZoneId}, ${o.totals.subtotalCents}, ${o.totals.deliveryFeeCents}, ${o.totals.serviceFeeCents},
             ${o.totals.discountCents}, ${o.totals.totalCents}, ${o.idempotencyKey}, ${o.applicationFeeCents},
-            ${o.accessTokenHash}, ${o.loyalty?.memberId ?? null}, ${o.loyalty?.reward?.id ?? null},
-            ${o.loyalty?.reward?.costPoints ?? null}, ${o.loyalty?.reward?.productId ?? null},
+            ${o.accessTokenHash}, ${o.loyalty?.memberId ?? null}, ${firstReward?.rewardId ?? null},
+            ${firstReward ? rewardPoints : null}, ${firstReward?.productId ?? null},
+            ${tx.json((o.loyalty?.rewards ?? []) as unknown as Parameters<typeof tx.json>[0])},
             ${o.promo?.code ?? null}, ${o.totals.promoDiscountCents},
             ${o.totals.catalogDiscountCents}, ${o.totals.catalogFeeCents},
             ${tx.json(orderAdjustmentsOf(o.catalog) as unknown as Parameters<typeof tx.json>[0])},
@@ -674,6 +726,8 @@ export interface OrderDetail {
     readonly rewardPoints: number | null;
     /** Produit offert par le cadeau, figé à la commande (lot 11) ; affiché « Offert » (lot 16). */
     readonly rewardProductId: string | null;
+    /** Tous les cadeaux (lot 28) ; `rewardId`, `rewardProductId` : le premier, `rewardPoints` : la somme. */
+    readonly rewards: readonly OrderRewardRecord[];
     readonly settled: boolean;
   } | null;
 }
@@ -713,6 +767,7 @@ export function createPostgresOrderReader(sql: Sql): OrderReader {
           loyalty_reward_id: string | null;
           loyalty_reward_points: number | null;
           loyalty_reward_product_id: string | null;
+          loyalty_rewards: unknown;
           loyalty_settled_at: Date | null;
           payment_method: 'online' | 'on_site';
           delivery_address: DeliveryAddressRecord | null;
@@ -790,6 +845,12 @@ export function createPostgresOrderReader(sql: Sql): OrderReader {
               rewardId: o.loyalty_reward_id,
               rewardPoints: o.loyalty_reward_points,
               rewardProductId: o.loyalty_reward_product_id,
+              rewards: readOrderRewards(o.loyalty_rewards, {
+                rewardId: o.loyalty_reward_id,
+                productId: o.loyalty_reward_product_id,
+                points: o.loyalty_reward_points,
+                discountCents: o.discount_cents,
+              }),
               settled: o.loyalty_settled_at !== null,
             }
           : null,

@@ -136,8 +136,15 @@ export function registerOrderingRoutes(app: Hono<Env>, deps: OrderingRoutesDeps)
       loyalty: result.loyalty
         ? {
             pointsEarned: result.loyalty.pointsEarned,
-            rewardId: result.loyalty.reward?.id ?? null,
-            rewardProductId: result.loyalty.reward?.productId ?? null,
+            rewardId: result.loyalty.rewards[0]?.rewardId ?? null,
+            rewardProductId: result.loyalty.rewards[0]?.productId ?? null,
+            rewards: result.loyalty.rewards.map((r) => ({
+              rewardId: r.rewardId,
+              productId: r.productId,
+              costPoints: r.costPoints,
+              discountCents: r.discountCents,
+            })),
+            rewardPoints: result.loyalty.rewardPoints,
           }
         : null,
       promoCode: result.promo?.code ?? null,
@@ -164,9 +171,15 @@ export function registerOrderingRoutes(app: Hono<Env>, deps: OrderingRoutesDeps)
       request.idempotencyKey,
     );
     if (!result.ok) return orderInvalid(c, result.issues);
+    // Commande entièrement offerte par des cadeaux (lot 28, ADR 0036) : rien à encaisser par
+    // carte ; elle suit le chemin du paiement sur place (0 €), confirmée et envoyée en caisse.
+    const free = result.totals.totalCents === 0;
+    const paymentMethod = free ? 'on_site' : request.paymentMethod;
     // Sur place : option du restaurant, réservée aux membres du club (ADR 0010). En ligne, la
     // capacité d'encaisser du restaurant est contrôlée à la création du paiement.
-    if (request.paymentMethod === 'on_site') {
+    if (free) {
+      if (result.loyalty === null) return orderInvalid(c, [{ code: 'on_site_requires_member' }]);
+    } else if (paymentMethod === 'on_site') {
       const choice = checkPaymentMethod({
         method: 'on_site',
         onlineAvailable: false,
@@ -208,11 +221,17 @@ export function registerOrderingRoutes(app: Hono<Env>, deps: OrderingRoutesDeps)
       loyalty: result.loyalty
         ? {
             memberId: result.loyalty.memberId,
-            reward: result.loyalty.reward,
+            rewards: result.loyalty.rewards.map((r) => ({
+              rewardId: r.rewardId,
+              name: r.name,
+              productId: r.productId,
+              costPoints: r.costPoints,
+              discountCents: r.discountCents,
+            })),
             balance: result.loyalty.balance,
           }
         : null,
-      paymentMethod: request.paymentMethod,
+      paymentMethod,
       promo: result.promo,
       catalog: result.catalog,
     });
@@ -232,9 +251,9 @@ export function registerOrderingRoutes(app: Hono<Env>, deps: OrderingRoutesDeps)
       at: result.at,
       // Rejeu idempotent : même commande, donc même jeton.
       accessToken: orderAccessToken(deps.tokenSecret, created.order.id),
-      paymentMethod: request.paymentMethod,
+      paymentMethod,
     };
-    if (request.paymentMethod === 'on_site' && !created.replayed) {
+    if (paymentMethod === 'on_site' && !created.replayed) {
       await deps.onConfirmed?.({ orderId: created.order.id, tenantId: tenant.id });
     }
     return c.json(body, created.replayed ? 200 : 201);

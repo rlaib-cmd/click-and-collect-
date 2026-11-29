@@ -3,7 +3,7 @@ import { cents, pointsForAmount } from '@splash360/core';
 import type { OrderReader, PaymentStore, TenantStore } from '@splash360/db';
 
 /**
- * Commande payée : points crédités et récompense consommée chez Splash360, une seule fois
+ * Commande payée : points crédités et cadeaux consommés chez le fournisseur, une seule fois
  * (le fournisseur est idempotent par commande ; la commande est marquée une fois réglée).
  */
 export async function settleLoyalty(
@@ -29,9 +29,12 @@ export async function settleLoyalty(
   const tenant = { id: tenantRow.id, splash360Id: tenantRow.splash360Id };
   const program = await deps.loyalty.getProgram(tenant);
   if (!program) return;
-  const reward = order.loyalty.rewardId
-    ? (program.rewards.find((r) => r.id === order.loyalty?.rewardId) ?? null)
-    : null;
+  // Cadeaux figés avec la commande (lot 28) ; nom du palier repris du programme s'il manque.
+  const rewards = order.loyalty.rewards.map((r) => ({
+    id: r.rewardId,
+    name: r.name || (program.rewards.find((p) => p.id === r.rewardId)?.name ?? r.rewardId),
+    costPoints: r.costPoints,
+  }));
   const result = await deps.loyalty.settleOrder(tenant, {
     memberId: order.loyalty.memberId,
     orderId: order.id,
@@ -39,13 +42,7 @@ export async function settleLoyalty(
     earnPoints: pointsForAmount(cents(order.totals.totalCents), program),
     // YouFID calcule le gain sur le montant payé (frais compris, après cadeau) — ADR 0026.
     amountCents: order.totals.totalCents,
-    reward: reward
-      ? {
-          id: reward.id,
-          name: reward.name,
-          costPoints: order.loyalty.rewardPoints ?? reward.costPoints,
-        }
-      : null,
+    rewards,
   });
   if (!result.ok) {
     // Commande déjà payée : on la sert, l'écart de points est signalé pour traitement manuel

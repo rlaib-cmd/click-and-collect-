@@ -59,8 +59,11 @@ export const orderIssueSchema = z.object({
     'reward_product_missing',
     'reward_product_not_eligible',
     'insufficient_points',
+    /** Plus envoyé depuis le lot 28 (commande entièrement offerte permise) ; gardé pour les anciennes versions. */
     'reward_needs_paid_items',
     // Code promo (lot 11)
+    /** Code promo et cadeaux fidélité ne se cumulent pas (lot 28). */
+    'promo_not_with_rewards',
     'promo_invalid',
     'promo_not_started',
     'promo_expired',

@@ -48,51 +48,110 @@ export function pointsForAmount(paidCents: Cents, rules: LoyaltyRules): number {
   return Math.floor((paidCents * rules.pointsPerEuro) / 100);
 }
 
-export type RewardResult =
-  | { readonly ok: true; readonly totals: Totals; readonly discountCents: Cents }
-  | {
-      readonly ok: false;
-      readonly error:
-        | 'reward_product_missing'
-        | 'reward_product_not_eligible'
-        | 'insufficient_points'
-        | 'reward_needs_paid_items';
-    };
-
-/** Plus petit montant encaissable par carte (Stripe, en euros) : une commande ne peut pas être gratuite. */
-export const MIN_CHARGE_CENTS = cents(50);
-
-/**
- * Applique une récompense « produit offert » : le prix de base d'une unité du produit choisi
- * (sans ses options) est déduit du total. Le produit doit faire partie du palier et être dans
- * le panier, le solde doit suffire, et il doit rester au moins `MIN_CHARGE_CENTS` à payer.
- */
-export function applyReward(input: {
-  readonly totals: Totals;
-  readonly lines: readonly PricedLine[];
+/** Cadeau choisi par le client : un palier et le produit offert pris dans ce palier. */
+export interface RewardChoice {
   readonly reward: LoyaltyReward;
   /** Produit choisi dans le palier. */
   readonly productId: string;
   /** Catégorie de ce produit sur la carte (palier par catégories, lot 16). */
   readonly productCategoryId?: string | null;
+}
+
+/** Cadeau appliqué : article offert et points dépensés (lot 28). */
+export interface AppliedReward {
+  readonly rewardId: string;
+  readonly name: string;
+  readonly productId: string;
+  readonly costPoints: number;
+  /** Remise de ce cadeau : prix de base d'une unité du produit (sans ses options). */
+  readonly discountCents: Cents;
+  /** Ligne du panier qui porte l'article offert. */
+  readonly line: number;
+}
+
+export type RewardResult =
+  | {
+      readonly ok: true;
+      readonly totals: Totals;
+      readonly discountCents: Cents;
+      readonly applied: readonly AppliedReward[];
+      /** Points dépensés : somme des paliers choisis. */
+      readonly costPoints: number;
+    }
+  | {
+      readonly ok: false;
+      readonly error:
+        'reward_product_missing' | 'reward_product_not_eligible' | 'insufficient_points';
+      /** Produit en cause (cadeau non éligible ou absent du panier). */
+      readonly productId?: string;
+    };
+
+/** Plus petit montant encaissable par carte (Stripe, en euros). */
+export const MIN_CHARGE_CENTS = cents(50);
+
+/**
+ * Applique les cadeaux « produit offert » choisis (lot 28, ADR 0036). Plusieurs cadeaux, de
+ * paliers différents ou du même palier, peuvent s'additionner :
+ * - chaque cadeau offre une unité d'un produit du panier qui fait partie de son palier
+ *   (deux cadeaux sur le même produit demandent deux unités au panier) ;
+ * - la somme des points des paliers ne dépasse pas le solde disponible ;
+ * - chaque cadeau déduit le prix de base d'une unité (sans ses options) ; la remise ne dépasse
+ *   jamais le total, et une commande entièrement offerte (0 €) est permise.
+ */
+export function applyRewards(input: {
+  readonly totals: Totals;
+  readonly lines: readonly PricedLine[];
+  readonly choices: readonly RewardChoice[];
   readonly balance: number;
 }): RewardResult {
-  const { totals, lines, reward, productId, balance } = input;
-  if (!rewardIncludes(reward, productId, input.productCategoryId ?? null))
-    return { ok: false, error: 'reward_product_not_eligible' };
-  if (balance < reward.costPoints) return { ok: false, error: 'insufficient_points' };
-  const line = lines.find((l) => l.productId === productId && l.quantity > 0);
-  if (!line) return { ok: false, error: 'reward_product_missing' };
+  const { totals, lines, choices, balance } = input;
+  if (choices.length === 0)
+    return { ok: true, totals, discountCents: cents(0), applied: [], costPoints: 0 };
+  for (const c of choices) {
+    if (!rewardIncludes(c.reward, c.productId, c.productCategoryId ?? null))
+      return { ok: false, error: 'reward_product_not_eligible', productId: c.productId };
+  }
+  const costPoints = choices.reduce((sum, c) => sum + c.reward.costPoints, 0);
+  if (balance < costPoints) return { ok: false, error: 'insufficient_points' };
+  // Unités encore libres par ligne : chaque cadeau en prend une, dans l'ordre du panier.
+  const free = lines.map((l) => Math.max(0, l.quantity));
   const before = totals.subtotalCents + totals.deliveryFeeCents + totals.serviceFeeCents;
-  const discountCents = cents(Math.max(0, Math.min(line.basePriceCents, before)));
-  // Le reste à payer doit pouvoir être encaissé : la récompense s'ajoute à une commande payante.
-  if (before - discountCents < MIN_CHARGE_CENTS)
-    return { ok: false, error: 'reward_needs_paid_items' };
+  let left = before;
+  const applied: AppliedReward[] = [];
+  for (const c of choices) {
+    const line = lines.findIndex((l, i) => l.productId === c.productId && (free[i] ?? 0) > 0);
+    const priced = lines[line];
+    if (line < 0 || !priced)
+      return { ok: false, error: 'reward_product_missing', productId: c.productId };
+    free[line] = (free[line] ?? 0) - 1;
+    const discountCents = cents(Math.max(0, Math.min(priced.basePriceCents, left)));
+    left -= discountCents;
+    applied.push({
+      rewardId: c.reward.id,
+      name: c.reward.name,
+      productId: c.productId,
+      costPoints: c.reward.costPoints,
+      discountCents,
+      line,
+    });
+  }
+  const discountCents = cents(before - left);
   return {
     ok: true,
     discountCents,
-    totals: { ...totals, discountCents, totalCents: cents(before - discountCents) },
+    applied,
+    costPoints,
+    totals: { ...totals, discountCents, totalCents: cents(left) },
   };
+}
+
+/** Unités offertes par ligne du panier, pour que les promotions de catalogue les laissent. */
+export function rewardUnitsByLine(
+  applied: readonly Pick<AppliedReward, 'line'>[],
+): { readonly line: number; readonly units: number }[] {
+  const byLine = new Map<number, number>();
+  for (const a of applied) byLine.set(a.line, (byLine.get(a.line) ?? 0) + 1);
+  return [...byLine].map(([line, units]) => ({ line, units }));
 }
 
 /** Commande avec récompense dont les points n'ont pas encore été débités chez Splash360. */

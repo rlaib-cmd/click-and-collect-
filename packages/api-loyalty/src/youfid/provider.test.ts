@@ -53,7 +53,7 @@ const order = (memberId: string, orderId: string, extra: Partial<{ reward: boole
   orderNumber: 1042,
   earnPoints: 125,
   amountCents: 1250,
-  reward: extra.reward ? { id: '11', name: 'Frites offertes', costPoints: 300 } : null,
+  rewards: extra.reward ? [{ id: '11', name: 'Frites offertes', costPoints: 300 }] : [],
 });
 
 describe('fournisseur YouFID', () => {
@@ -232,6 +232,40 @@ describe('fournisseur YouFID', () => {
       ['adjust', 250, 'Geste commercial'],
       ['welcome', 100, 'Points de bienvenue'],
     ]);
+  });
+
+  it('plusieurs cadeaux : un appel à la route 6 par cadeau, jamais redébités au rejeu (lot 28)', async () => {
+    const { loyalty, fake } = setup();
+    const { member } = await loyalty.join(tenant, {
+      name: 'Membre',
+      email: null,
+      phone: '+33655555556',
+    });
+    await loyalty.adjustPoints(tenant, member.id, 500, 'Geste commercial');
+    const s = {
+      ...order(member.id, 'o-multi'),
+      rewards: [
+        { id: '11', name: 'Frites offertes', costPoints: 300 },
+        { id: '12', name: 'Boisson offerte', costPoints: 150 },
+        { id: '11', name: 'Frites offertes', costPoints: 300 },
+      ],
+    };
+    // 600 points : les deux premiers passent, le troisième manque de points.
+    expect(await loyalty.settleOrder(tenant, s)).toEqual({
+      ok: false,
+      error: 'insufficient_points',
+    });
+    const transforms = () => fake.calls.filter((c) => c.route === 'transformToPresent');
+    expect(transforms().map((c) => c.body.products)).toEqual([
+      [{ id: 11, cost: 300, name: 'Frites offertes' }],
+      [{ id: 12, cost: 150, name: 'Boisson offerte' }],
+    ]);
+    // Points ajoutés au back-office, puis reprise : seul le cadeau manquant part.
+    await loyalty.adjustPoints(tenant, member.id, 300, 'Complément');
+    expect(await loyalty.settleOrder(tenant, s)).toEqual({ ok: true });
+    expect(transforms()).toHaveLength(3);
+    expect(await loyalty.settleOrder(tenant, s)).toEqual({ ok: true });
+    expect(transforms()).toHaveLength(3);
   });
 
   it('gain avant le cadeau ; gain à 0 point signalé, cadeau quand même déduit, puis gain repris une fois', async () => {

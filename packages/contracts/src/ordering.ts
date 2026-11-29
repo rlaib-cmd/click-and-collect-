@@ -59,6 +59,12 @@ export const requestedTimeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('scheduled'), at: z.iso.datetime() }),
 ]);
 
+/** Cadeau choisi : palier et produit offert pris dans ce palier (lot 28). */
+export const rewardChoiceSchema = z.object({
+  rewardId: z.string().min(1).max(100),
+  productId: z.string().min(1).max(100),
+});
+
 export const cartLineSchema = z.object({
   productId: z.string().min(1).max(100),
   quantity: z.number().int(),
@@ -73,13 +79,19 @@ export const quoteRequestSchema = z.object({
   address: addressSchema.nullable(),
   requestedTime: requestedTimeSchema,
   lines: z.array(cartLineSchema).max(50),
-  /** Membre connecté au club et récompense choisie (lot 8) ; jamais de montant ni de solde. */
+  /** Membre connecté au club et cadeaux choisis (lot 8) ; jamais de montant ni de solde. */
   loyalty: z
     .object({
       memberToken: z.string().min(20).max(300),
+      /** Un seul cadeau : forme des versions d'avant le lot 28 (ignorée si `rewards` est envoyé). */
       rewardId: z.string().min(1).max(100).nullable(),
       /** Produit choisi dans le palier (lot 11). */
       rewardProductId: z.string().min(1).max(100).nullable().optional(),
+      /**
+       * Cadeaux choisis (lot 28) : plusieurs paliers, le même palier plusieurs fois ; un produit
+       * offert par cadeau. Le serveur contrôle le solde et les articles du panier.
+       */
+      rewards: z.array(rewardChoiceSchema).max(50).optional(),
     })
     .nullable()
     .optional(),
@@ -131,12 +143,24 @@ export const quoteSchema = z.object({
   totals: totalsSchema,
   /** Heure retenue (créneau ou estimation « dès que possible »). */
   at: z.iso.datetime(),
-  /** Points que la commande rapportera et récompense appliquée ; null hors club. */
+  /** Points que la commande rapportera et cadeaux appliqués ; null hors club. */
   loyalty: z
     .object({
       pointsEarned: z.number().int().nonnegative(),
+      /** Premier cadeau (versions d'avant le lot 28). */
       rewardId: z.string().nullable(),
       rewardProductId: z.string().nullable().default(null),
+      /** Tous les cadeaux appliqués, avec leurs points (lot 28). */
+      rewards: z
+        .array(
+          rewardChoiceSchema.extend({
+            costPoints: z.number().int().nonnegative(),
+            discountCents: cents,
+          }),
+        )
+        .default([]),
+      /** Points dépensés par les cadeaux. */
+      rewardPoints: z.number().int().nonnegative().default(0),
     })
     .nullable()
     .default(null),
@@ -234,6 +258,8 @@ export const orderTrackingSchema = z.object({
       note: z.string().nullable(),
       /** Produit offert par un cadeau fidélité (lot 16) : affiché « Offert » sur le ticket. */
       gift: z.boolean().default(false),
+      /** Articles de la ligne offerts par des cadeaux (lot 28) ; 0 sans cadeau. */
+      giftUnits: z.number().int().nonnegative().default(0),
     }),
   ),
   history: z.array(z.object({ status: z.string(), at: z.iso.datetime() })),

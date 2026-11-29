@@ -117,7 +117,6 @@ export const fr = {
     email: 'E-mail (facultatif)',
     emailHint: 'Pour recevoir ta confirmation par e-mail.',
     missing: {
-      gift: 'Ajoute au moins un article payant pour profiter de ton cadeau.',
       name: 'Indique ton nom pour commander.',
       phone: 'Indique un numéro de téléphone valide.',
       email: 'Vérifie ton e-mail, ou laisse-le vide.',
@@ -164,6 +163,8 @@ export const fr = {
       promo_exhausted: 'Ce code promo a déjà été utilisé le nombre de fois prévu.',
       promo_already_used: 'Tu as déjà utilisé ce code promo.',
       promo_needs_paid_amount: 'Ce code ne peut pas rendre la commande gratuite.',
+      promo_not_with_rewards:
+        'Le code promo ne se cumule pas avec les cadeaux fidélité : retire le code ou tes cadeaux.',
       catalog_needs_paid_amount:
         'Les promotions rendraient la commande gratuite : ajoute un article payant.',
       insufficient_points: 'Tu n’as plus assez de points pour cette récompense.',
@@ -299,6 +300,9 @@ export const fr = {
     onSiteMembersOnly: 'Le paiement sur place est réservé aux membres du club : connecte-toi.',
     onlineUnavailable: 'Paiement en ligne indisponible pour ce restaurant.',
     placeOnSite: (total: string) => `Commander · ${total}`,
+    /** Commande entièrement offerte par les cadeaux (lot 28) : rien à payer. */
+    placeFree: 'Valider ma commande offerte',
+    freeHint: 'Ta commande est entièrement offerte par tes cadeaux : rien à payer.',
     toPayOnSite: (total: string) => `À payer sur place\u00a0: ${total}`,
     qrTitle: 'Ton QR code de retrait',
     qrHint: 'Présente-le au comptoir en arrivant au restaurant.',
@@ -683,6 +687,15 @@ export const fr = {
     addGift: 'Ajouter mon cadeau',
     giftUnlocked: (name: string) => `Débloqué · ${name}`,
     giftPick: 'Touche un produit pour l’ajouter offert.',
+    /** Plusieurs cadeaux dans une commande (lot 28). */
+    giftsChosen: 'Tes cadeaux',
+    pointsLeft: (n: number) => `Il te reste ${n} pts à utiliser`,
+    giftRemove: 'Retirer',
+    giftRemoveLabel: (name: string) => `Retirer le cadeau ${name}`,
+    giftCount: (n: number) => `✓ ${n > 1 ? `${n} offerts` : 'Offert'}`,
+    giftLine: (tier: string, product: string, points: number) =>
+      `${tier} · ${product} · ${points} pts`,
+    noPromoWithGifts: 'Les cadeaux ne se cumulent pas avec un code promo.',
     giftInCart: (name: string) => `🎁 Cadeau fidélité : ${name} offert`,
     rewardTap: 'Débloqué · touche pour l’utiliser',
     rewardTapAdd: (name: string) => `Débloqué · touche pour ajouter ${name} offert`,
@@ -743,6 +756,13 @@ export const fr = {
     added: (product: string) => `${product} offert ajouté à ton panier.`,
     offered: 'Offert',
     offeredOne: (quantity: number) => (quantity > 1 ? 'dont 1 offert' : 'Cadeau fidélité'),
+    /** Articles d'une ligne offerts par des cadeaux (lot 28). */
+    offeredUnits: (units: number, quantity: number) =>
+      units >= quantity
+        ? quantity > 1
+          ? `${quantity} cadeaux fidélité`
+          : 'Cadeau fidélité'
+        : `dont ${units} offert${units > 1 ? 's' : ''}`,
     noProducts: 'Aucun produit de ce palier n’est disponible dans ce restaurant.',
     join: (n: number) => `Rejoins le club : ${n} points offerts, et des cadeaux à choisir.`,
   },

@@ -473,13 +473,15 @@ export function createYoufidLoyaltyProvider(options: YoufidProviderOptions): Loy
         );
         if (!r.ok) earnError = r.error;
       }
-      // Le cadeau est déduit même si le gain a échoué : le client l'a reçu dans sa commande.
-      const reward = s.reward;
-      if (reward) {
+      // Les cadeaux sont déduits même si le gain a échoué : le client les a reçus dans sa commande.
+      // Un appel à la route 6 par cadeau (lot 28, décision du 29/11), chacun idempotent : le
+      // premier garde la clé d'avant le lot 28, un rejeu ne redébite pas un cadeau déjà passé.
+      for (const [index, reward] of s.rewards.entries()) {
         const r = await runOperation(
           tenant,
           {
-            key: `order:${s.orderId}:redeem`,
+            key:
+              index === 0 ? `order:${s.orderId}:redeem` : `order:${s.orderId}:redeem:${index + 1}`,
             kind: 'redeem',
             memberId: link.usrId,
             orderId: s.orderId,

@@ -16,6 +16,7 @@ import {
   type CreateOrderResult,
   type NewOrder,
   type OrderDetail,
+  type OrderLoyalty,
   type OperationsStore,
   type OrderingConfig,
   type OrderingStore,
@@ -87,13 +88,13 @@ export function createMemoryOrderBackend(
             (o) =>
               o.tenantId === tenantId &&
               o.loyalty?.memberId === memberId &&
-              o.loyalty.reward !== null &&
+              o.loyalty.rewards.length > 0 &&
               !o.loyaltySettled &&
               o.idempotencyKey !== exceptIdempotencyKey,
           )
           .map((o) => ({
             status: o.status as OrderStatus,
-            points: o.loyalty?.reward?.costPoints ?? 0,
+            points: rewardPointsOf(o.loyalty),
             createdAt: new Date(o.createdAt),
           })),
       ),
@@ -155,7 +156,7 @@ export function createMemoryOrderBackend(
           return Promise.resolve({ ok: false, error: 'idempotency_conflict' });
         return Promise.resolve({ ok: true, replayed: true, order: summary(existing) });
       }
-      if (o.loyalty?.reward && o.loyalty.balance !== undefined) {
+      if (o.loyalty?.rewards.length && o.loyalty.balance !== undefined) {
         const memberId = o.loyalty.memberId;
         const reserved = reservedRewardPoints(
           orders
@@ -163,17 +164,17 @@ export function createMemoryOrderBackend(
               (x) =>
                 x.tenantId === o.tenantId &&
                 x.loyalty?.memberId === memberId &&
-                x.loyalty.reward !== null &&
+                x.loyalty.rewards.length > 0 &&
                 !x.loyaltySettled,
             )
             .map((x) => ({
               status: x.status as OrderStatus,
-              points: x.loyalty?.reward?.costPoints ?? 0,
+              points: rewardPointsOf(x.loyalty),
               createdAt: new Date(x.createdAt),
             })),
           new Date(),
         );
-        if (reserved + o.loyalty.reward.costPoints > o.loyalty.balance)
+        if (reserved + rewardPointsOf(o.loyalty) > o.loyalty.balance)
           return Promise.resolve({ ok: false, error: 'insufficient_points' });
       }
       if (o.requestedSlot && o.maxOrdersPerSlot !== null) {
@@ -343,9 +344,10 @@ export function createMemoryOrderBackend(
         loyalty: o.loyalty
           ? {
               memberId: o.loyalty.memberId,
-              rewardId: o.loyalty.reward?.id ?? null,
-              rewardPoints: o.loyalty.reward?.costPoints ?? null,
-              rewardProductId: o.loyalty.reward?.productId ?? null,
+              rewardId: o.loyalty.rewards[0]?.rewardId ?? null,
+              rewardPoints: o.loyalty.rewards.length ? rewardPointsOf(o.loyalty) : null,
+              rewardProductId: o.loyalty.rewards[0]?.productId ?? null,
+              rewards: o.loyalty.rewards,
               settled: o.loyaltySettled ?? false,
             }
           : null,
@@ -665,4 +667,9 @@ export function createMemoryOrderBackend(
     dispatches,
     tickets,
   };
+}
+
+/** Points des cadeaux d'une commande (somme des paliers, lot 28). */
+function rewardPointsOf(loyalty: OrderLoyalty | null | undefined): number {
+  return (loyalty?.rewards ?? []).reduce((sum, r) => sum + r.costPoints, 0);
 }

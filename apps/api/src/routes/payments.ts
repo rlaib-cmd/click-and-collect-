@@ -142,22 +142,27 @@ export function registerPaymentRoutes(app: Hono<Env>, deps: PaymentRoutesDeps) {
 }
 
 /**
- * Lignes du ticket de suivi (lot 16) : la première ligne du produit offert par le cadeau fidélité
- * est marquée « gift » (une seule, même si le produit est commandé plusieurs fois).
+ * Lignes du ticket de suivi (lot 16) : articles offerts par les cadeaux fidélité, une unité libre
+ * du produit offert par cadeau dans l'ordre du panier (lot 28).
  */
 function giftLines(detail: OrderDetail) {
-  const giftId = detail.loyalty?.rewardId ? detail.loyalty.rewardProductId : null;
-  let given = false;
-  return detail.lines.map((l) => {
-    const gift = !given && giftId !== null && l.productId === giftId;
-    if (gift) given = true;
-    return {
-      name: l.name,
-      quantity: l.quantity,
-      totalCents: l.totalCents,
-      options: l.options.map((o) => o.name),
-      note: l.note,
-      gift,
-    };
-  });
+  const free = detail.lines.map((l) => Math.max(0, l.quantity));
+  const units = detail.lines.map(() => 0);
+  for (const gift of detail.loyalty?.rewards ?? []) {
+    const line = detail.lines.findIndex(
+      (l, i) => l.productId === gift.productId && (free[i] ?? 0) > 0,
+    );
+    if (line < 0) continue;
+    free[line] = (free[line] ?? 0) - 1;
+    units[line] = (units[line] ?? 0) + 1;
+  }
+  return detail.lines.map((l, i) => ({
+    name: l.name,
+    quantity: l.quantity,
+    totalCents: l.totalCents,
+    options: l.options.map((o) => o.name),
+    note: l.note,
+    gift: (units[i] ?? 0) > 0,
+    giftUnits: units[i] ?? 0,
+  }));
 }
