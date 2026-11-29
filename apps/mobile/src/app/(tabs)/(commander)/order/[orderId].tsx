@@ -14,6 +14,7 @@ import {
   useRegisterPushToken,
 } from '@/api/hooks';
 import { useCart } from '@/cart/CartProvider';
+import { orderLineGiftUnits } from '@/cart/gifts';
 import { OrderTicket } from '@/components/OrderTicket';
 import { OrderTimeline } from '@/components/OrderTimeline';
 import {
@@ -27,6 +28,7 @@ import {
   strongText,
 } from '@/components/ui';
 import { Icon } from '@/components/icons';
+import { LinePrice } from '@/components/LinePrice';
 import { formatTime } from '@/lib/dates';
 import { formatPrice } from '@/lib/format';
 import { findSavedOrder, type SavedOrder } from '@/orders/storage';
@@ -142,16 +144,11 @@ export default function OrderScreen() {
                   <Text style={{ color: palette.textMuted }}>{` · ${l.options.join(', ')}`}</Text>
                 ) : null}
               </Text>
-              <View style={styles.price}>
-                <Text style={{ color: palette.text }}>
-                  {giftCount(l) >= l.quantity ? messages.gift.offered : formatPrice(l.totalCents)}
-                </Text>
-                {giftCount(l) > 0 ? (
-                  <Text style={{ color: palette.loyalty, fontWeight: '800', fontSize: 13 }}>
-                    {messages.gift.offeredUnits(giftCount(l), l.quantity)}
-                  </Text>
-                ) : null}
-              </View>
+              <LinePrice
+                quantity={l.quantity}
+                totalCents={l.totalCents}
+                giftUnits={orderLineGiftUnits(l)}
+              />
             </View>
           ))}
           {order.totals.discountCents > 0 ? (
@@ -350,7 +347,6 @@ const styles = StyleSheet.create({
   summaryHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: 4 },
   summaryTitle: { fontSize: 17, lineHeight: 22 },
   totalLine: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm, marginTop: 4 },
-  price: { alignItems: 'flex-end', gap: 2 },
   pickupTitle: { fontSize: 22 },
   qrBox: { backgroundColor: '#FFFFFF', padding: 12, borderRadius: 14 },
   toPay: { fontSize: 20, fontWeight: '900' },
@@ -370,8 +366,3 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   total: { fontSize: 18, lineHeight: 24 },
 });
-
-/** Articles offerts de la ligne ; un ancien serveur ne donne que `gift` (un article). */
-function giftCount(line: { readonly gift: boolean; readonly giftUnits?: number }): number {
-  return line.giftUnits || (line.gift ? 1 : 0);
-}

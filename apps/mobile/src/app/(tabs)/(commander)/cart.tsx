@@ -17,6 +17,8 @@ import {
   radius,
   softShadow,
 } from '@/components/ui';
+import { giftUnitsByLine } from '@/cart/gifts';
+import { LinePrice } from '@/components/LinePrice';
 import { formatPrice } from '@/lib/format';
 import { displayCart } from '@/menu/display';
 import { titleStyle } from '@/components/brand';
@@ -45,16 +47,13 @@ export default function CartScreen() {
   const missing = Math.max(0, minimum - subtotalCents);
   // Cadeaux fidélité retenus (lot 11, plusieurs depuis le lot 28) : un article offert chacun,
   // réparti sur les lignes dans l'ordre du panier, comme le calcul du serveur.
-  const giftUnits = giftUnitsOf(
+  const giftUnits = giftUnitsByLine(
     cart.rewards,
     lines.map((l) => l.line),
   );
   const giftNames = cart.rewards.map(
     (g) => lines.find((l) => l.product?.id === g.productId)?.product?.name ?? '',
   );
-  // « Offert » quand tous les articles de la ligne sont des cadeaux.
-  const giftPrice = (index: number, quantity: number, totalCents: number) =>
-    (giftUnits[index] ?? 0) >= quantity ? messages.gift.offered : formatPrice(totalCents);
 
   return (
     <Screen>
@@ -124,16 +123,13 @@ export default function CartScreen() {
                 </Pressable>
               </View>
             </View>
-            <View style={styles.priceCol}>
-              <Text style={[styles.price, { color: palette.text }]}>
-                {product ? giftPrice(index, line.quantity, totalCents) : ''}
-              </Text>
-              {product && (giftUnits[index] ?? 0) > 0 ? (
-                <Text style={{ color: palette.loyalty, fontWeight: '800', fontSize: 13 }}>
-                  {messages.gift.offeredUnits(giftUnits[index] ?? 0, line.quantity)}
-                </Text>
-              ) : null}
-            </View>
+            <LinePrice
+              quantity={line.quantity}
+              totalCents={totalCents}
+              giftUnits={giftUnits[index] ?? 0}
+              priceStyle={styles.price}
+              blank={!product}
+            />
           </View>
         ))}
         {giftNames.length > 0 ? (
@@ -225,7 +221,6 @@ const styles = StyleSheet.create({
   },
   promoText: { fontSize: 12, fontWeight: '800' },
   name: { fontSize: 16, lineHeight: 21 },
-  priceCol: { alignItems: 'flex-end', gap: 2 },
   price: { fontSize: 16, fontWeight: '600' },
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
   qtyButton: {
@@ -251,19 +246,3 @@ const styles = StyleSheet.create({
   minimum: { marginTop: 12, fontSize: 15, fontWeight: '600' },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
 });
-
-/** Articles offerts par ligne affichée : une unité libre du produit par cadeau (lot 28). */
-function giftUnitsOf(
-  rewards: readonly { readonly productId: string }[],
-  lines: readonly { readonly productId: string; readonly quantity: number }[],
-): number[] {
-  const free = lines.map((l) => l.quantity);
-  const units = lines.map(() => 0);
-  for (const g of rewards) {
-    const i = lines.findIndex((l, j) => l.productId === g.productId && (free[j] ?? 0) > 0);
-    if (i < 0) continue;
-    free[i] = (free[i] ?? 0) - 1;
-    units[i] = (units[i] ?? 0) + 1;
-  }
-  return units;
-}
