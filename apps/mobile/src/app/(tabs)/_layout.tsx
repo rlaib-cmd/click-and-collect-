@@ -1,18 +1,9 @@
 import { messages } from '@splash360/i18n';
 import { useSegments } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
-import { parseHex } from '@splash360/theme';
-import { useEffect, useRef } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import Svg, { Defs, Ellipse, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useCart } from '@/cart/CartProvider';
 import { Icon, type IconName } from '@/components/icons';
 import { radius } from '@/components/ui/tokens';
@@ -69,14 +60,20 @@ function activeTab(current: string | undefined, segments: readonly string[]): st
 
 /** Onglet central mis en avant : un rond aux couleurs de l'enseigne, au-dessus de la barre. */
 const ORDER_TAB = '(commander)';
-/** Bouton « Commander » : carré arrondi de `ORDER_SIZE`, dépassant de `ORDER_RISE` au-dessus de la barre. */
-const ORDER_SIZE = 60;
+/**
+ * Bouton « Commander » : rond foncé cerclé de la couleur de l'enseigne, posé dans une encoche
+ * de la barre. `ORDER_SIZE` liseré compris ; il dépasse de `ORDER_RISE` au-dessus de la barre.
+ */
+const ORDER_SIZE = 62;
 const ORDER_RISE = 28;
-const ORDER_RADIUS = 22;
+/** Encoche : demi-largeur en haut, profondeur, et écart des courbes. */
+const NOTCH_HALF = 46;
+const NOTCH_DEPTH = 40;
+const NOTCH_CURVE = 32;
 
 /**
- * Barre à cinq onglets : Accueil, Ma carte, Commander (bouton central en relief),
- * Commandes, Compte. Sans club fidélité, « Ma carte » disparaît et le bouton reste au milieu.
+ * Barre à cinq onglets : Accueil, Ma carte, Commander (rond central dans une encoche),
+ * Commandes, Compte. Sans club fidélité, « Ma carte » disparaît et le rond reste au milieu.
  * L'onglet actif porte une pastille aux couleurs de l'enseigne.
  */
 function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
@@ -122,18 +119,16 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
     );
   };
   const orderRoute = state.routes.find((r) => r.name === ORDER_TAB);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   return (
     <View style={styles.wrap} pointerEvents="box-none" accessibilityRole="tablist">
       <View
-        style={[
-          styles.bar,
-          {
-            backgroundColor: palette.background,
-            borderColor: palette.border,
-            paddingBottom: Math.max(insets.bottom, 8),
-          },
-        ]}
+        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}
+        onLayout={(e) =>
+          setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })
+        }
       >
+        {size.width > 0 ? <NotchedBackground {...size} /> : null}
         <View style={styles.side}>{visible.slice(0, center).map(renderTab)}</View>
         <View style={styles.centerSlot}>
           <Text
@@ -160,129 +155,62 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
   );
 }
 
+/** Fond de la barre avec l'encoche du bouton central, filet du haut compris. */
+function NotchedBackground({ width, height }: { width: number; height: number }) {
+  const { palette } = useTenant();
+  const c = width / 2;
+  const edge =
+    `M 0 0.5 H ${c - NOTCH_HALF} ` +
+    `C ${c - NOTCH_CURVE} 0.5 ${c - NOTCH_CURVE} ${NOTCH_DEPTH} ${c} ${NOTCH_DEPTH} ` +
+    `S ${c + NOTCH_CURVE} 0.5 ${c + NOTCH_HALF} 0.5 H ${width}`;
+  return (
+    <Svg
+      width={width}
+      height={height}
+      style={styles.notch}
+      pointerEvents="none"
+      accessibilityElementsHidden
+    >
+      <Path d={`${edge} V ${height} H 0 Z`} fill={palette.background} />
+      <Path d={edge} fill="none" stroke={palette.border} strokeWidth={1} />
+    </Svg>
+  );
+}
+
 /**
- * Bouton « Commander » : carré arrondi en relief aux couleurs de l'enseigne (dégradé, reflet,
- * liseré clair), halo qui respire doucement, sac et nombre d'articles du panier. Sans animation
- * si l'appareil demande de réduire les animations.
+ * Bouton « Commander » : rond foncé (couleur du texte de l'enseigne) cerclé de sa couleur, sac de
+ * la même couleur, posé dans l'encoche ; nombre d'articles du panier en pastille.
  */
 function OrderButton({ selected, onPress }: { selected: boolean; onPress: () => void }) {
   const { palette } = useTenant();
   const { count } = useCart();
-  const pulse = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let loop: Animated.CompositeAnimation | null = null;
-    let cancelled = false;
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (reduce || cancelled) return;
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulse, {
-            toValue: 1,
-            duration: 1800,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
-          }),
-          Animated.delay(900),
-          Animated.timing(pulse, { toValue: 0, duration: 0, useNativeDriver: true }),
-        ]),
-      );
-      loop.start();
-    });
-    return () => {
-      cancelled = true;
-      loop?.stop();
-    };
-  }, [pulse]);
-  const deep = shade(palette.primary, 0.14);
   return (
-    <View style={styles.orderWrap} pointerEvents="box-none">
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.orderHalo,
-          {
-            backgroundColor: palette.primary,
-            opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }),
-            transform: [
-              { scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) },
-            ],
-          },
-        ]}
-      />
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityState={{ selected }}
-        accessibilityLabel={count > 0 ? messages.tabs.orderWithItems(count) : messages.tabs.order}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.order,
-          {
-            borderColor: palette.background,
-            shadowColor: deep,
-            transform: [{ scale: pressed ? 0.92 : 1 }, { rotate: pressed ? '-4deg' : '0deg' }],
-          },
-        ]}
-      >
-        <Svg
-          width={ORDER_SIZE}
-          height={ORDER_SIZE}
-          style={StyleSheet.absoluteFill}
-          accessibilityElementsHidden
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      accessibilityLabel={count > 0 ? messages.tabs.orderWithItems(count) : messages.tabs.order}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.order,
+        {
+          backgroundColor: palette.text,
+          borderColor: palette.primary,
+          transform: [{ scale: pressed ? 0.93 : 1 }],
+        },
+      ]}
+    >
+      <Icon name="bag" color={palette.primary} size={30} />
+      {count > 0 ? (
+        <View
+          style={[styles.badge, { backgroundColor: palette.primary, borderColor: palette.text }]}
         >
-          <Defs>
-            <LinearGradient id="order-fill" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={palette.primary} />
-              <Stop offset="1" stopColor={deep} />
-            </LinearGradient>
-          </Defs>
-          <Rect
-            width={ORDER_SIZE}
-            height={ORDER_SIZE}
-            rx={ORDER_RADIUS - 3}
-            fill="url(#order-fill)"
-          />
-          {/* Reflet en haut à gauche : effet de relief. */}
-          <Ellipse
-            cx={ORDER_SIZE * 0.36}
-            cy={ORDER_SIZE * 0.15}
-            rx={ORDER_SIZE * 0.26}
-            ry={ORDER_SIZE * 0.06}
-            fill="#FFFFFF"
-            opacity={0.35}
-          />
-        </Svg>
-        <View style={styles.orderIcon}>
-          <Icon name="bag" color={palette.onPrimary} size={30} />
+          <Text style={[styles.badgeText, { color: palette.onPrimary }]}>
+            {count > 99 ? '99+' : count}
+          </Text>
         </View>
-        {count > 0 ? (
-          <View
-            style={[
-              styles.badge,
-              { backgroundColor: palette.text, borderColor: palette.background },
-            ]}
-          >
-            <Text style={[styles.badgeText, { color: palette.background }]}>
-              {count > 99 ? '99+' : count}
-            </Text>
-          </View>
-        ) : null}
-      </Pressable>
-    </View>
+      ) : null}
+    </Pressable>
   );
-}
-
-/** Couleur assombrie (mélange avec du noir) pour le dégradé du bouton. */
-function shade(hex: string, amount: number): string {
-  try {
-    const { r, g, b } = parseHex(hex);
-    const f = (v: number) =>
-      Math.round(v * (1 - amount))
-        .toString(16)
-        .padStart(2, '0');
-    return `#${f(r)}${f(g)}${f(b)}`;
-  } catch {
-    return hex;
-  }
 }
 
 export default function TabsLayout() {
@@ -309,44 +237,32 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 8,
   },
   side: { flex: 1, flexDirection: 'row' },
-  centerSlot: { width: ORDER_SIZE + 20, alignItems: 'center', paddingTop: 35 },
-  orderLabel: { fontSize: 11, fontWeight: '900', letterSpacing: 0.3 },
-  orderWrap: {
+  centerSlot: { width: NOTCH_HALF * 2, alignItems: 'center', paddingTop: NOTCH_DEPTH - 5 },
+  orderLabel: { fontSize: 11, fontWeight: '800' },
+  notch: { position: 'absolute', top: 0, left: 0 },
+  order: {
     position: 'absolute',
     top: -ORDER_RISE,
     alignSelf: 'center',
     width: ORDER_SIZE,
     height: ORDER_SIZE,
-  },
-  orderHalo: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: ORDER_RADIUS,
-  },
-  order: {
-    width: ORDER_SIZE,
-    height: ORDER_SIZE,
-    borderRadius: ORDER_RADIUS,
+    borderRadius: ORDER_SIZE / 2,
     borderWidth: 3,
-    overflow: 'visible',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOpacity: 0.45,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
   badge: {
     position: 'absolute',
-    top: -7,
-    right: -7,
+    top: -5,
+    right: -5,
     minWidth: 22,
     height: 22,
     borderRadius: 11,
@@ -356,8 +272,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 11, fontWeight: '900' },
-  // Au-dessus du fond dessiné (positionné) du bouton.
-  orderIcon: { zIndex: 1 },
   tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48 },
   pill: {
     minWidth: 52,
