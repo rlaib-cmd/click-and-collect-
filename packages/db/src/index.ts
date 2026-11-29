@@ -19,3 +19,4 @@ export * from './proximity';
 export * from './splash360-webhooks';
 export * from './member-consents';
 export * from './legal-documents';
+export * from './menu-photo-mirrors';
