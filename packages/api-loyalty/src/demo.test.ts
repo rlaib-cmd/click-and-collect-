@@ -70,7 +70,7 @@ describe('fidélité de démonstration', () => {
       orderNumber: 1002,
       earnPoints: 400,
       amountCents: 4000,
-      reward: null,
+      rewards: [],
     });
     const settlement = {
       memberId: member.id,
@@ -78,7 +78,7 @@ describe('fidélité de démonstration', () => {
       orderNumber: 1003,
       earnPoints: 181,
       amountCents: 1810,
-      reward: { id: 'rw-bb-frites', name: 'Frites', costPoints: 400 },
+      rewards: [{ id: 'rw-bb-frites', name: 'Frites', costPoints: 400 }],
     };
     expect(await loyalty.settleOrder(bills, settlement)).toEqual({ ok: true });
     expect(await loyalty.settleOrder(bills, settlement)).toEqual({ ok: true });
@@ -106,7 +106,7 @@ describe('fidélité de démonstration', () => {
         orderNumber: 1,
         earnPoints: 0,
         amountCents: 0,
-        reward,
+        rewards: [reward],
       }),
     ).toEqual({ ok: false, error: 'insufficient_points' });
     expect(
@@ -116,7 +116,7 @@ describe('fidélité de démonstration', () => {
         orderNumber: 1,
         earnPoints: 10,
         amountCents: 100,
-        reward: null,
+        rewards: [],
       }),
     ).toEqual({ ok: false, error: 'unknown_member' });
   });

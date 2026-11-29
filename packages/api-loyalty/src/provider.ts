@@ -94,11 +94,12 @@ export interface OrderSettlement {
   readonly earnPoints: number;
   /** Montant payé en centimes, envoyé à YouFID pour les statistiques du marchand (`amount`). */
   readonly amountCents: number;
-  readonly reward: {
+  /** Cadeaux à déduire (lot 28) : un débit par cadeau, dans l'ordre ; vide sans cadeau. */
+  readonly rewards: readonly {
     readonly id: string;
     readonly name: string;
     readonly costPoints: number;
-  } | null;
+  }[];
 }
 
 export type SettleResult =
