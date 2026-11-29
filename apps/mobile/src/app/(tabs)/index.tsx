@@ -30,6 +30,7 @@ import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { tierProducts, useRewardCatalog } from '@/loyalty/rewards';
 import { categoryTiles, heroProduct, homeRestaurant, type CategoryTile } from '@/menu/featured';
 import { useTenant } from '@/tenant/TenantProvider';
+import { photoProps } from '@/components/photo';
 
 const t = messages.loyalty;
 const h = messages.home;
@@ -147,6 +148,7 @@ export default function HomeScreen() {
                       <View style={[styles.tilePhotoBox, { backgroundColor: palette.background }]}>
                         {photo ? (
                           <Image
+                            {...photoProps}
                             source={{ uri: photo }}
                             style={styles.tilePhoto}
                             contentFit="contain"
@@ -306,6 +308,7 @@ function Categories({
               <View style={[styles.categoryPhoto, { backgroundColor: palette.background }]}>
                 {c.imageUrl ? (
                   <Image
+                    {...photoProps}
                     source={{ uri: c.imageUrl }}
                     style={styles.categoryImage}
                     contentFit="contain"
@@ -368,6 +371,7 @@ function Hero({ product }: { product: ProductDto | null }) {
         ) : null}
         {product?.imageUrl ? (
           <Image
+            {...photoProps}
             source={{ uri: product.imageUrl }}
             style={styles.heroPhoto}
             contentFit="contain"

@@ -7,6 +7,7 @@ import { titleStyle } from '@/components/brand';
 import { formatPrice } from '@/lib/format';
 import { onInk, radius, softShadow } from '@/components/ui/tokens';
 import { useTenant } from '@/tenant/TenantProvider';
+import { photoProps } from './photo';
 
 /**
  * Carte produit façon borne : photo en haut sur fond blanc, nom, description courte, prix.
@@ -56,6 +57,7 @@ export function ProductCard({
       <View style={[styles.photoBox, { opacity: dimmed || unavailable ? 0.4 : 1 }]}>
         {product.imageUrl ? (
           <Image
+            {...photoProps}
             source={{ uri: product.imageUrl }}
             style={styles.photo}
             contentFit="contain"

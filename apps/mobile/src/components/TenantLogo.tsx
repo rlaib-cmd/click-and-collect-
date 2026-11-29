@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTenant } from '@/tenant/TenantProvider';
+import { photoProps } from './photo';
 
 /**
  * Logo de l'enseigne ; monogramme à ses couleurs si le logo manque ou ne charge pas.
@@ -17,6 +18,7 @@ export function TenantLogo({ size = 120, wide = false }: { size?: number; wide?:
   if (config.theme.logoUrl && !failed) {
     return (
       <Image
+        {...photoProps}
         source={{ uri: config.theme.logoUrl }}
         style={wide ? { width: size * 3.3, height: size } : box}
         contentFit="contain"

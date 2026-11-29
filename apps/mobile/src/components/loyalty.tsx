@@ -10,6 +10,7 @@ import { tierProducts, useRewardCatalog } from '@/loyalty/rewards';
 import { useTenant } from '@/tenant/TenantProvider';
 import { titleStyle } from './brand';
 import { Icon } from './icons';
+import { photoProps } from './photo';
 
 const t = messages.loyalty;
 
@@ -68,6 +69,7 @@ export function FidelityCard({
         <View style={styles.nextRow}>
           {image ? (
             <Image
+              {...photoProps}
               source={{ uri: image }}
               style={styles.nextImage}
               contentFit="contain"

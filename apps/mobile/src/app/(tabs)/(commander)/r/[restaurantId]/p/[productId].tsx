@@ -33,6 +33,7 @@ import {
 import { titleStyle } from '@/components/brand';
 import { TAB_BAR_CLEARANCE } from '@/components/layout';
 import { useTenant } from '@/tenant/TenantProvider';
+import { photoProps } from '@/components/photo';
 
 /** Retrait d'une étape imbriquée par niveau (formules Splash360, jusqu'à trois niveaux). */
 const NESTED_INDENT = 16;
@@ -117,6 +118,7 @@ export default function ProductScreen() {
             ]}
           >
             <Image
+              {...photoProps}
               source={{ uri: product.imageUrl }}
               style={styles.photo}
               contentFit="contain"

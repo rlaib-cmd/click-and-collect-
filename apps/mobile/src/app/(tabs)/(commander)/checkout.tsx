@@ -33,6 +33,7 @@ import { TAB_BAR_CLEARANCE } from '@/components/layout';
 import { usablePoints } from '@/loyalty/points';
 import { takeReward, tierProducts, useRewardCatalog } from '@/loyalty/rewards';
 import { useTenant } from '@/tenant/TenantProvider';
+import { photoProps } from '@/components/photo';
 
 const CONTACT_KEY = 'contact';
 type Contact = { name: string; phone: string; email: string };
@@ -541,6 +542,7 @@ function Rewards({
                           >
                             {p.imageUrl ? (
                               <Image
+                                {...photoProps}
                                 source={{ uri: p.imageUrl }}
                                 style={styles.giftImage}
                                 contentFit="contain"

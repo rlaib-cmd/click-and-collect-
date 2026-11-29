@@ -23,6 +23,7 @@ import { BrandBar, titleStyle } from '@/components/brand';
 import { TenantLogo } from '@/components/TenantLogo';
 import { BackButton, ErrorState, Loading, Screen } from '@/components/ui';
 import { useTenant } from '@/tenant/TenantProvider';
+import { photoProps } from '@/components/photo';
 
 export default function MenuScreen() {
   // `category` : catégorie à afficher d'emblée (carrousel « La carte » de l'accueil).
@@ -175,6 +176,7 @@ export default function MenuScreen() {
               >
                 {s.image ? (
                   <Image
+                    {...photoProps}
                     source={{ uri: s.image }}
                     style={[styles.tabImage, { backgroundColor: '#FFFFFF' }]}
                     contentFit="contain"
