@@ -427,6 +427,7 @@ export const fr = {
     home: 'Accueil',
     rewards: 'Avantages',
     order: 'Commander',
+    orderWithItems: (n: number) => `Commander, ${n} article${n > 1 ? 's' : ''} au panier`,
     card: 'Ma carte',
     orders: 'Commandes',
     /** Libellé court de l'onglet ; l'écran garde le titre « Mon compte ». */
