@@ -19,12 +19,26 @@ test('commande planifiée à emporter, payée par webhook Stripe, transmise à l
   const sql = postgres(DATABASE_URL, { max: 1 });
   await sql`update public.restaurants set stripe_account_id = 'acct_e2e', stripe_charges_enabled = true where splash360_id = 'S360-R-BELLA-1'`;
 
-  // Accueil : à emporter, planifiée au premier créneau du premier jour proposé.
+  // Accueil de l'enseigne (design ADR 0031 : logo dans l'en-tête, commande par l'onglet central).
   await page.goto('/?enseigne=bella');
-  await expect(page.getByRole('heading', { name: 'Pizzeria Bella' })).toBeVisible();
-  await page.getByRole('button', { name: 'À emporter' }).click();
+  // L'écran de chargement (logo au centre, 5 s au plus) laisse place à l'accueil : un seul logo,
+  // celui de l'en-tête.
+  await expect(page.getByRole('img', { name: 'Logo de Pizzeria Bella' })).toHaveCount(1, {
+    timeout: 10_000,
+  });
+  await expect(page.getByRole('img', { name: 'Logo de Pizzeria Bella' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Commander' }).click();
+
+  // « Où veux-tu commander ? » : à emporter, au restaurant de démonstration, planifiée au premier
+  // créneau du premier jour proposé.
+  await expect(page.getByRole('heading', { name: 'Où veux-tu commander ?' })).toBeVisible();
+  await page.getByRole('radio', { name: 'À emporter' }).click();
+  await expect(page.getByRole('radio', { name: 'Choisir Bella Bastille' })).toBeVisible();
   await page.getByRole('radio', { name: 'Planifier' }).click();
-  await page.getByRole('radio', { name: 'Demain' }).click();
+  await page
+    .getByRole('radio', { name: /^(lun|mar|mer|jeu|ven|sam|dim)\. \d{1,2} / })
+    .first()
+    .click();
   // Heure : liste déroulante (bas d'écran), premier créneau proposé.
   await page.getByText('Choisir l’heure').click();
   await page
@@ -53,8 +67,9 @@ test('commande planifiée à emporter, payée par webhook Stripe, transmise à l
   await expect(page.getByRole('radio', { name: /^Carte bancaire/ })).toBeChecked();
   await page.getByRole('button', { name: 'Commander et payer 18,00 €' }).click();
 
-  // Commande créée, en attente de paiement.
-  await expect(page.getByText(/Commande n° \d+/)).toBeVisible();
+  // Commande créée, en attente de paiement (suivi du design ADR 0031 : « N°1001 »).
+  await expect(page.getByRole('heading', { name: 'Ma commande' })).toBeVisible();
+  await expect(page.getByText(/N°\s?\d+/).first()).toBeVisible();
   await expect(page.getByText('En attente de paiement')).toBeVisible();
   const orderId = page.url().split('/order/')[1] ?? '';
   expect(orderId).toMatch(/^[0-9a-f-]{36}$/);
@@ -90,8 +105,13 @@ test('commande planifiée à emporter, payée par webhook Stripe, transmise à l
     });
     expect(await res.json()).toEqual({ received: true, outcome: 'processed' });
 
-    // L'application passe seule au suivi ; la commande est partie en caisse.
-    await expect(page.getByText('Commande confirmée')).toBeVisible({ timeout: 15_000 });
+    // L'application passe seule au suivi payé (frise « Commande envoyée », QR code de retrait) ;
+    // la commande est partie en caisse.
+    await expect(page.getByRole('heading', { name: 'Suivi de ta commande' })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText('Ton QR code de retrait')).toBeVisible();
+    await expect(page.getByText('En attente de paiement')).toHaveCount(0);
     await expect
       .poll(
         async () =>
