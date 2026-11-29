@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { cents } from '@splash360/core';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createSql } from './client';
-import { createPostgresOrderReader, createPostgresOrderingStore, type NewOrder } from './ordering';
+import {
+  createPostgresOrderReader,
+  createPostgresOrderingStore,
+  readOrderRewards,
+  type NewOrder,
+} from './ordering';
 import { createPostgresPromoStore } from './promos';
 import { createPostgresRestaurantStore } from './restaurants';
 
@@ -91,7 +96,7 @@ describe.skipIf(!url)('OrderingStore Postgres', () => {
     const created = await store.createOrder({
       ...newOrder(restaurantId, 'sur-place-1', slot, null),
       paymentMethod: 'on_site',
-      loyalty: { memberId: 'membre-test', reward: null },
+      loyalty: { memberId: 'membre-test', rewards: [] },
     });
     if (!created.ok) throw new Error('commande refusée');
     expect(created.order.status).toBe('confirmed');
@@ -206,7 +211,15 @@ describe.skipIf(!url)('OrderingStore Postgres', () => {
         loyalty: {
           memberId,
           balance: 1000,
-          reward: { id: 'rw-pizza', costPoints: 900, productId: 'p-margherita' },
+          rewards: [
+            {
+              rewardId: 'rw-pizza',
+              name: 'Pizza',
+              productId: 'p-margherita',
+              costPoints: 900,
+              discountCents: 1050,
+            },
+          ],
         },
       };
     };
@@ -239,16 +252,46 @@ describe.skipIf(!url)('OrderingStore Postgres', () => {
         ...base,
         totals: { ...base.totals, discountCents: cents(1050), totalCents: cents(1850) },
         paymentMethod: 'on_site',
+        // Deux cadeaux (lot 28) : la réservation porte la somme des points.
         loyalty: {
           memberId,
-          reward: { id: 'rw-pizza', costPoints: 900, productId: 'p-margherita' },
+          rewards: [
+            {
+              rewardId: 'rw-pizza',
+              name: 'Pizza',
+              productId: 'p-margherita',
+              costPoints: 900,
+              discountCents: 1050,
+            },
+            {
+              rewardId: 'rw-tiramisu',
+              name: 'Tiramisu',
+              productId: 'p-tiramisu',
+              costPoints: 100,
+              discountCents: 0,
+            },
+          ],
         },
       };
     };
     const a = await store.createOrder(withReward('cadeau-a'));
     if (!a.ok) throw new Error('commande refusée');
     expect(await store.rewardHolds(BELLA, memberId, null)).toEqual([
-      { status: 'confirmed', points: 900, createdAt: expect.any(Date) as Date },
+      { status: 'confirmed', points: 1000, createdAt: expect.any(Date) as Date },
+    ]);
+    const [row] = await sql<{ loyalty_reward_id: string; loyalty_rewards: unknown }[]>`
+      select loyalty_reward_id, loyalty_rewards from public.orders where id = ${a.order.id}`;
+    expect(row?.loyalty_reward_id).toBe('rw-pizza');
+    expect(
+      readOrderRewards(row?.loyalty_rewards, {
+        rewardId: null,
+        productId: null,
+        points: null,
+        discountCents: 0,
+      }).map((r) => [r.rewardId, r.costPoints]),
+    ).toEqual([
+      ['rw-pizza', 900],
+      ['rw-tiramisu', 100],
     ]);
     // La même commande rejouée ne se réserve pas elle-même.
     expect(await store.rewardHolds(BELLA, memberId, `test-${run}-cadeau-a`)).toEqual([]);
