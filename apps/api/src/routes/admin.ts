@@ -101,6 +101,7 @@ import {
   toAdminEntryDto,
 } from '../loyalty/ambassador';
 import { toMenuDto } from '../menu-dto';
+import type { MenuPhotos } from '../menu-photos/mirror';
 import { notifyStatus, type NotifyDeps } from '../notifications/service';
 import { eraseLoyaltyMember } from '../loyalty/erasure';
 import type { CardGateway } from '../payments/cards';
@@ -170,6 +171,8 @@ export interface AdminRoutesDeps extends NotifyDeps {
   /** Géocodeur (Base Adresse Nationale) : position d'un restaurant depuis son adresse (lot 27). */
   readonly geo?: GeoProvider | undefined;
   readonly now?: (() => Date) | undefined;
+  /** Photos allégées (ADR 0034), aussi dans l'aperçu de la carte ; absent : adresses d'origine. */
+  readonly menuPhotos?: MenuPhotos | null | undefined;
 }
 
 /** Test de connexion à Splash360 depuis le back-office : jeton, puis lecture de la carte. */
@@ -1072,13 +1075,14 @@ export function adminRoutes(deps: AdminRoutesDeps) {
       const overrides = await deps.admin.listMenuOverrides(tenantId(c), restaurant.id);
       // Aperçu complet (rien de masqué) dans l'ordre réglé (lot 27) ; les réglages sont renvoyés à
       // part. Prix à emporter (le prix de livraison s'applique à la commande en livraison).
-      const full = toMenuDto(
+      const dto = toMenuDto(
         menuForMode(cached.menu, 'pickup'),
         restaurant.id,
         cached.fetchedAt,
         cached.stale,
         overrides.map((o) => ({ ...o, hidden: false })),
       );
+      const full = deps.menuPhotos ? await deps.menuPhotos.rewrite(tenantId(c), dto) : dto;
       const body: AdminMenu = {
         ...full,
         overrides,

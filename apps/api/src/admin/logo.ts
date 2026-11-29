@@ -73,7 +73,7 @@ export function createSupabaseAssetStorage(opts: {
         },
         body: bytes,
       });
-      if (!res.ok) throw new Error(`Stockage du logo en échec (${res.status})`);
+      if (!res.ok) throw new Error(`Stockage du fichier en échec (${res.status})`);
       return `${base}/storage/v1/object/public/${bucket}/${path}`;
     },
   };
