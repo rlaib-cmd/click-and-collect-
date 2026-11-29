@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useCart } from '@/cart/CartProvider';
 import { usablePoints } from '@/loyalty/points';
 import { tierProducts, useRewardCatalog } from '@/loyalty/rewards';
+import { useScaled } from '@/lib/useScaled';
 import { useTenant } from '@/tenant/TenantProvider';
 import { titleStyle } from './brand';
 import { Icon } from './icons';
@@ -28,6 +29,7 @@ export function FidelityCard({
   pointsPerEuro: number;
 }) {
   const { palette, radii, style } = useTenant();
+  const scaled = useScaled();
   const { cart } = useCart();
   const catalog = useRewardCatalog(cart);
   const usable = usablePoints(member);
@@ -71,7 +73,7 @@ export function FidelityCard({
             <Image
               {...photoProps}
               source={{ uri: image }}
-              style={styles.nextImage}
+              style={{ width: scaled(64), height: scaled(64) }}
               contentFit="contain"
               accessibilityIgnoresInvertColors
             />
@@ -183,7 +185,6 @@ const styles = StyleSheet.create({
   pillText: { fontSize: 20, fontWeight: '900' },
   nextBox: { padding: 14, gap: 10 },
   nextRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  nextImage: { width: 64, height: 64 },
   linkRow: { minHeight: 32, justifyContent: 'center' },
   cardLink: {
     flexDirection: 'row',

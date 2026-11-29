@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { titleStyle } from '@/components/brand';
 import { formatPrice } from '@/lib/format';
+import { useScaled } from '@/lib/useScaled';
 import { onInk, radius, softShadow } from '@/components/ui/tokens';
 import { useTenant } from '@/tenant/TenantProvider';
 import { photoProps } from './photo';
@@ -32,6 +33,8 @@ export function ProductCard({
   overlay?: ReactNode;
   accessibilityLabel?: string;
 }) {
+  // Photo à la taille de l'écran (petit téléphone, grand téléphone, tablette).
+  const scaled = useScaled();
   const { palette, style } = useTenant();
   const unavailable = !product.available;
   return (
@@ -54,7 +57,9 @@ export function ProductCard({
         softShadow(palette),
       ]}
     >
-      <View style={[styles.photoBox, { opacity: dimmed || unavailable ? 0.4 : 1 }]}>
+      <View
+        style={[styles.photoBox, { height: scaled(150), opacity: dimmed || unavailable ? 0.4 : 1 }]}
+      >
         {product.imageUrl ? (
           <Image
             {...photoProps}

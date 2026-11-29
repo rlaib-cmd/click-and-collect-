@@ -31,6 +31,7 @@ import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { tierProducts, useRewardCatalog } from '@/loyalty/rewards';
 import { categoryTiles, homeRestaurant, type CategoryTile } from '@/menu/featured';
 import { heroVisualSize, homeHero } from '@/menu/hero';
+import { useScaled } from '@/lib/useScaled';
 import { useTenant } from '@/tenant/TenantProvider';
 import { photoProps } from '@/components/photo';
 
@@ -278,6 +279,7 @@ function Categories({
   categories: readonly CategoryTile[];
 }) {
   const { palette, style } = useTenant();
+  const scaled = useScaled();
   return (
     <View style={styles.section}>
       <SectionHeader
@@ -306,8 +308,13 @@ function Categories({
             }
             style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
           >
-            <Card style={styles.category}>
-              <View style={[styles.categoryPhoto, { backgroundColor: palette.background }]}>
+            <Card style={[styles.category, { width: scaled(124) }]}>
+              <View
+                style={[
+                  styles.categoryPhoto,
+                  { height: scaled(96), backgroundColor: palette.background },
+                ]}
+              >
                 {c.imageUrl ? (
                   <Image
                     {...photoProps}
@@ -336,8 +343,8 @@ function Categories({
 
 /**
  * Visuel de campagne de l'enseigne (ADR 0035) : pleine largeur, à ses propres proportions, sans
- * texte ajouté (l'affiche a le sien) ; hauteur plafonnée pour laisser « Commander » visible, rognée
- * au centre au besoin. Le toucher ouvre la commande, comme le produit à la une.
+ * texte ajouté (l'affiche a le sien), toujours entier ; sur un écran bas, réduit et centré sur la
+ * couleur de l'enseigne pour laisser « Commander » visible. Le toucher ouvre la commande.
  */
 function HeroVisual({ url }: { url: string }) {
   const { config, palette } = useTenant();
@@ -359,15 +366,17 @@ function HeroVisual({ url }: { url: string }) {
           { backgroundColor: palette.primary, opacity: pressed ? 0.9 : 1 },
         ]}
       >
-        <Image
-          {...photoProps}
-          source={{ uri: url }}
-          style={size}
-          contentFit="cover"
-          contentPosition="center"
-          onLoad={(e) => setImage({ width: e.source.width, height: e.source.height })}
-          accessibilityIgnoresInvertColors
-        />
+        <View style={[styles.heroFrame, size.frame]}>
+          <Image
+            {...photoProps}
+            source={{ uri: url }}
+            style={size.image}
+            contentFit="contain"
+            contentPosition="center"
+            onLoad={(e) => setImage({ width: e.source.width, height: e.source.height })}
+            accessibilityIgnoresInvertColors
+          />
+        </View>
       </Pressable>
       <CheckerBand />
     </View>
@@ -380,6 +389,7 @@ function HeroVisual({ url }: { url: string }) {
  */
 function Hero({ product }: { product: ProductDto | null }) {
   const { config, palette, style } = useTenant();
+  const scaled = useScaled();
   const title = product?.name ?? config.tenant.name;
   const long = title.length > 16;
   return (
@@ -415,7 +425,7 @@ function Hero({ product }: { product: ProductDto | null }) {
           <Image
             {...photoProps}
             source={{ uri: product.imageUrl }}
-            style={styles.heroPhoto}
+            style={[styles.heroPhoto, { height: scaled(210) }]}
             contentFit="contain"
             accessibilityIgnoresInvertColors
           />
@@ -476,6 +486,7 @@ const styles = StyleSheet.create({
   tagline: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
   heroPhoto: { width: '100%', height: 210 },
   heroVisual: { alignItems: 'center', overflow: 'hidden' },
+  heroFrame: { alignItems: 'center', justifyContent: 'center' },
   content: {
     padding: space.lg,
     gap: space.lg,

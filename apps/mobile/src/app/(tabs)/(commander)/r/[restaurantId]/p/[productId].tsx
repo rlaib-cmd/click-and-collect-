@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMenu } from '@/api/hooks';
+import { useScaled } from '@/lib/useScaled';
 import { useCart } from '@/cart/CartProvider';
 import {
   ErrorState,
@@ -49,6 +50,7 @@ function groupHint(g: OptionGroupDto): string {
 }
 
 export default function ProductScreen() {
+  const scaled = useScaled();
   const { restaurantId, productId, reward } = useLocalSearchParams<{
     restaurantId: string;
     productId: string;
@@ -114,7 +116,11 @@ export default function ProductScreen() {
           <View
             style={[
               styles.photoBox,
-              { borderRadius: radius.lg, backgroundColor: cardBackground(palette) },
+              {
+                height: scaled(260),
+                borderRadius: radius.lg,
+                backgroundColor: cardBackground(palette),
+              },
             ]}
           >
             <Image
