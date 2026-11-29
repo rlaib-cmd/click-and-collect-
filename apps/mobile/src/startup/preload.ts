@@ -1,6 +1,7 @@
 import type { LoyaltyRewardDto, MenuDto, RestaurantDto } from '@splash360/contracts';
 import { rewardProducts } from '../loyalty/points';
-import { categoryTiles, featuredProducts, heroProduct, homeRestaurant } from '../menu/featured';
+import { categoryTiles, featuredProducts, homeRestaurant } from '../menu/featured';
+import { homeHero } from '../menu/hero';
 
 /**
  * Chargement au lancement : la carte, le club puis les photos de l'accueil sont préchargés pendant
@@ -164,10 +165,12 @@ export function uniqueMenuIds(targets: HomeMenuTargets): string[] {
 }
 
 /**
- * Photos que l'accueil montre en premier, par priorité : logo, produit à la une, premières
- * catégories, cadeaux du club, produits mis en avant, autres catégories ; sans doublon, bornées.
+ * Photos que l'accueil montre en premier, par priorité : visuel d'accueil (ADR 0035), logo,
+ * produit à la une (seulement sans visuel), premières catégories, cadeaux du club, produits mis en
+ * avant, autres catégories ; sans doublon, bornées.
  */
 export function startupImageUrls(input: {
+  readonly heroImageUrl?: string | null;
   readonly logoUrl: string | null | undefined;
   readonly homeMenu: MenuDto | undefined;
   readonly featuredMenu: MenuDto | undefined;
@@ -182,9 +185,11 @@ export function startupImageUrls(input: {
     (r) => rewardProducts(r, rewardCategories).find((p) => p.imageUrl)?.imageUrl ?? null,
   );
   const featured = featuredProducts(input.featuredMenu).map((p) => p.imageUrl);
+  const hero = homeHero(input.heroImageUrl, input.homeMenu);
   const ordered = [
+    hero.kind === 'visual' ? hero.url : null,
     input.logoUrl,
-    heroProduct(input.homeMenu)?.imageUrl,
+    hero.kind === 'product' ? hero.product?.imageUrl : null,
     ...categories.slice(0, FIRST_CATEGORIES),
     ...rewards,
     ...featured,

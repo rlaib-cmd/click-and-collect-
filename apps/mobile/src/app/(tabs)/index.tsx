@@ -2,7 +2,8 @@ import type { ProductDto, RestaurantDto } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMenu, useRestaurants } from '@/api/hooks';
 import { CheckerBand } from '@/components/brand';
@@ -28,7 +29,8 @@ import { formatPrice } from '@/lib/format';
 import { farewellMessage } from '@/loyalty/account-deletion';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
 import { tierProducts, useRewardCatalog } from '@/loyalty/rewards';
-import { categoryTiles, heroProduct, homeRestaurant, type CategoryTile } from '@/menu/featured';
+import { categoryTiles, homeRestaurant, type CategoryTile } from '@/menu/featured';
+import { heroVisualSize, homeHero } from '@/menu/hero';
 import { useTenant } from '@/tenant/TenantProvider';
 import { photoProps } from '@/components/photo';
 
@@ -39,8 +41,8 @@ const goOrder = () => router.navigate('/commander');
 
 /**
  * Accueil (proposition de design) : en-tête compact au logo centré, bandeau du club, ligne de
- * retrait, produit à la une sur la couleur de l'enseigne, « Commander », la carte par catégories,
- * puis le club.
+ * retrait, visuel de campagne de l'enseigne (ADR 0035) ou produit à la une sur sa couleur,
+ * « Commander », la carte par catégories, puis le club.
  */
 export default function HomeScreen() {
   const { config, palette, style } = useTenant();
@@ -54,7 +56,7 @@ export default function HomeScreen() {
     restaurants.data?.find((r) => r.id === cart.restaurantId) ??
     restaurants.data?.find((r) => r.id === homeRestaurant(restaurants.data));
   const menu = useMenu(restaurant?.id ?? '');
-  const hero = heroProduct(menu.data);
+  const hero = homeHero(config.theme.heroImageUrl, menu.data);
   const categories = categoryTiles(menu.data);
 
   return (
@@ -90,7 +92,7 @@ export default function HomeScreen() {
       {club ? <ClubStrip welcomePoints={club.welcomePoints} /> : null}
       {restaurant ? <PickupRow restaurant={restaurant} /> : null}
 
-      <Hero product={hero} />
+      {hero.kind === 'visual' ? <HeroVisual url={hero.url} /> : <Hero product={hero.product} />}
 
       <View style={styles.content}>
         <PrimaryButton label={h.order} variant="ink" onPress={goOrder} style={styles.orderButton} />
@@ -333,6 +335,46 @@ function Categories({
 }
 
 /**
+ * Visuel de campagne de l'enseigne (ADR 0035) : pleine largeur, à ses propres proportions, sans
+ * texte ajouté (l'affiche a le sien) ; hauteur plafonnée pour laisser « Commander » visible, rognée
+ * au centre au besoin. Le toucher ouvre la commande, comme le produit à la une.
+ */
+function HeroVisual({ url }: { url: string }) {
+  const { config, palette } = useTenant();
+  const screen = useWindowDimensions();
+  const [image, setImage] = useState<{ width: number; height: number } | null>(null);
+  const size = heroVisualSize({
+    screenWidth: screen.width,
+    screenHeight: screen.height,
+    image,
+  });
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={h.heroVisual(config.tenant.name)}
+        onPress={goOrder}
+        style={({ pressed }) => [
+          styles.heroVisual,
+          { backgroundColor: palette.primary, opacity: pressed ? 0.9 : 1 },
+        ]}
+      >
+        <Image
+          {...photoProps}
+          source={{ uri: url }}
+          style={size}
+          contentFit="cover"
+          contentPosition="center"
+          onLoad={(e) => setImage({ width: e.source.width, height: e.source.height })}
+          accessibilityIgnoresInvertColors
+        />
+      </Pressable>
+      <CheckerBand />
+    </View>
+  );
+}
+
+/**
  * Bloc à la une, pleine largeur, sur la couleur de l'enseigne : nom du produit en très grand, son
  * prix et sa photo posée directement sur la couleur ; sans photo, le nom de l'enseigne.
  */
@@ -433,6 +475,7 @@ const styles = StyleSheet.create({
   heroPriceText: { fontSize: 24, lineHeight: 32 },
   tagline: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
   heroPhoto: { width: '100%', height: 210 },
+  heroVisual: { alignItems: 'center', overflow: 'hidden' },
   content: {
     padding: space.lg,
     gap: space.lg,

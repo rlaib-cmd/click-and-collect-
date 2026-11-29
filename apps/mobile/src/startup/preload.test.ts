@@ -215,6 +215,26 @@ describe('photos de l’accueil à précharger', () => {
     ).toEqual(['logo.png', 'smash.png', 'w.png', 'cola.png']);
   });
 
+  it('visuel d’accueil en tout premier, puis le logo (ADR 0035)', () => {
+    const withHero = (heroImageUrl: string | null) =>
+      startupImageUrls({
+        heroImageUrl,
+        logoUrl: 'logo.png',
+        homeMenu: home,
+        featuredMenu: undefined,
+        rewardMenu: undefined,
+        rewards: [],
+      });
+    expect(withHero('affiche.jpg')).toEqual([
+      'affiche.jpg',
+      'logo.png',
+      'smash.png',
+      'w.png',
+      'cola.png',
+    ]);
+    expect(withHero(null)).toEqual(['logo.png', 'smash.png', 'w.png', 'cola.png']);
+  });
+
   it('borne le nombre de photos et tolère une carte absente', () => {
     const big = menu(
       Array.from({ length: 30 }, (_, i) => ({

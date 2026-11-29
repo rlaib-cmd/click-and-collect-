@@ -10,6 +10,7 @@ const config = {
     tagline: null,
     style: { header: 'brand', corners: 'pill', uppercaseTitles: true, pattern: 'checker' },
     loyaltyColor: '#F2B705',
+    heroImageUrl: 'https://cdn.example.fr/affiche.jpg',
   },
 };
 
