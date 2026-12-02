@@ -224,6 +224,19 @@ export function createApp(input: AppDeps) {
           ? photoBodies
           : smallBodies)(c, next),
   );
+  // Back-office obsolète (incident de quota du 02/12) : sa pré-requête OPTIONS n'annonce pas
+  // l'en-tête de version. Elle est refusée sans en-têtes CORS : le navigateur n'envoie jamais la
+  // vraie requête, seule facturée par Supabase (les OPTIONS ne le sont pas). Le client actuel
+  // annonce `X-Splash360-Client` et passe ; une version différente reçoit 426 sur sa requête.
+  app.options('/v1/admin/*', async (c, next) => {
+    const requested = (c.req.header('Access-Control-Request-Headers') ?? '')
+      .toLowerCase()
+      .split(',')
+      .map((h) => h.trim());
+    if (c.req.header('Access-Control-Request-Method') && !requested.includes('x-splash360-client'))
+      return c.body(null, 403);
+    return next();
+  });
   const origins = deps.corsOrigins ?? '*';
   app.use(
     '/v1/*',
