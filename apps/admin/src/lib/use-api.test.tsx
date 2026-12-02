@@ -118,6 +118,12 @@ describe('useApi : le premier échec suspend le flux', () => {
       { 'Retry-After': '60' },
     ],
     ['500 erreur serveur', 500, { error: { code: 'internal_error', message: 'Erreur' } }],
+    [
+      '426 version obsolète',
+      426,
+      { error: { code: 'client_outdated', message: 'Version obsolète du back-office' } },
+    ],
+    ['402 service restreint (quota Supabase)', 402, { message: 'Service restreint' }],
     ['JSON invalide', 200, '<html>pas du json'],
     ['réponse hors contrat', 200, { autre: true }],
   ];

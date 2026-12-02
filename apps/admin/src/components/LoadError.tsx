@@ -11,6 +11,16 @@ const t = messages.admin.common;
  */
 export function LoadError({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
   if (!error) return null;
+  // Version obsolète (426) : réessayer ne sert à rien, seul un rechargement charge la nouvelle.
+  if (error instanceof ApiError && error.status === 426)
+    return (
+      <div className="banner danger" role="alert">
+        <p style={{ margin: 0 }}>{t.outdated}</p>
+        <button type="button" className="primary" onClick={() => window.location.reload()}>
+          {t.reload}
+        </button>
+      </div>
+    );
   const detail =
     error instanceof ContractError
       ? t.badResponse

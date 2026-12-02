@@ -271,6 +271,10 @@ export const adminFr = {
     tooManyRequests: (seconds: number) =>
       `Trop de requêtes : nouvel essai possible dans ${seconds} s.`,
     badResponse: 'Réponse inattendue du serveur.',
+    /** Réponse 426 : une nouvelle version du back-office est en ligne (incident du 02/12). */
+    outdated:
+      'Une nouvelle version du back-office est en ligne : rechargez la page pour continuer.',
+    reload: 'Recharger la page',
   },
   orders: {
     /** Tableau des commandes en cours et historique (lot 27). */
