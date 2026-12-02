@@ -49,14 +49,34 @@ describe('durcissement de l’API', () => {
     const res = await setup.app.fetch(raw);
     expect(res.status).toBe(426);
     expect(reads).toBe(0);
-    // Le préflight CORS reste servi normalement.
-    const pre = await setup.app.fetch(
-      new Request('http://local/v1/admin/restaurants', {
-        method: 'OPTIONS',
-        headers: { Origin: 'https://x.test', 'Access-Control-Request-Method': 'GET' },
-      }),
-    );
-    expect(pre.status).toBe(204);
+  });
+
+  it('refuse dès la pré-requête un back-office qui n’annonce pas sa version (aucun appel facturé)', async () => {
+    const setup = testSetup({ outdatedClientHoldMs: 0 });
+    const preflight = (requestHeaders: string, path = '/v1/admin/orders') =>
+      setup.app.fetch(
+        new Request(`http://local${path}`, {
+          method: 'OPTIONS',
+          headers: {
+            Origin: 'https://claude-splash360--admin.expo.app',
+            'Access-Control-Request-Method': 'GET',
+            'Access-Control-Request-Headers': requestHeaders,
+          },
+        }),
+      );
+    // Ancien onglet (avant le 25/11) : pas d'en-tête de version. Refus sans en-têtes CORS : le
+    // navigateur n'envoie jamais le GET.
+    const old = await preflight('authorization,x-tenant-id');
+    expect(old.status).toBe(403);
+    expect(old.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    // Back-office actuel : l'en-tête de version est annoncé, la pré-requête passe (casse libre).
+    const current = await preflight('authorization, X-Splash360-Client, x-tenant-id');
+    expect(current.status).toBe(204);
+    expect(current.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(current.headers.get('Access-Control-Allow-Headers')).toContain('X-Splash360-Client');
+    // Les routes publiques de l'application client ne sont pas concernées.
+    const app = await preflight('content-type', '/v1/tenants/bella/restaurants/x/quote');
+    expect(app.status).toBe(204);
   });
 
   it('plafonne par adresse avant le garde « obsolète » et ne retient que 20 requêtes à la fois', async () => {
