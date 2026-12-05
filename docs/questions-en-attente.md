@@ -103,3 +103,14 @@ Questions pour le propriétaire. Chacune indique le choix provisoire retenu.
 | C2 | Les membres inscrits **avant** ce lot (aucune trace d'acceptation) doivent-ils accepter à nouveau les documents et choisir leurs offres à leur prochaine connexion ? | Non : « Date d'acceptation non enregistrée » dans Mes préférences, offres à « non » |
 | C3 | Case « offres de l'enseigne » du **paiement** : rester attachée au client de la commande (sans canal), ou devenir deux cases SMS / e-mail journalisées (source `checkout`) pour un membre connecté ? | Inchangée (`customers.marketing_consent`) |
 | C4 | Une **nouvelle version** d'un document doit-elle redemander l'acceptation (conditions, règlement) ou seulement être annoncée ? | Rien n'est redemandé ; la version acceptée reste dans le journal |
+
+## Reconnaissance des photos sur le téléphone (lot 30, ADR 0039)
+
+Questions pour le propriétaire. Chacune indique le choix provisoire retenu.
+
+| # | Question | Choix provisoire |
+|---|---|---|
+| R1 | **Étiquettes réelles** de ML Kit et Vision sur de vraies photos de produits : la liste des mots « nourriture » et le seuil de confiance conviennent-ils ? | Liste `FOOD_WORDS` et seuil 0,6 (`packages/core/src/photo-labels.ts`), à ajuster après essais sur appareil |
+| R2 | **Numéro tapé sans montant** (applications 1.2.x) : faut-il aussi le passer « à vérifier » par l'équipe ? | Inchangé : « non vérifié », crédité après la mention comme avant |
+| R3 | **Cadre de l'enseigne** sur la photo de la story dans les applications (il n'existait que sur la version web) : à développer ? | Photo partagée sans cadre |
+| R4 | **Suppression des anciennes routes IA** (`photo-check`, `ticket-photo`) : quand toutes les applications seront en 1.3.0 ou plus ? | Gardées, sans IA par défaut (`AMBASSADOR_AI_LEGACY` absent) |
