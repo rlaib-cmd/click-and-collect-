@@ -20,14 +20,16 @@ import type {
   RestaurantStore,
   TenantWithTheme,
 } from '@splash360/db';
+import { evaluateFoodLabels, isCalendarDate, type ImageLabel } from '@splash360/core';
 import type { Context, Hono } from 'hono';
 import { apiError } from '../errors';
-import { CLIENT_ACTOR, toEntryDto } from '../loyalty/ambassador';
+import { CLIENT_ACTOR, DEVICE_ACTOR, toEntryDto } from '../loyalty/ambassador';
 import {
   manualPhotoAnalyzer,
   photoCheckToken,
   readPhotoCheckToken,
   sniffImage,
+  type PhotoAnalysis,
   type PhotoAnalyzer,
 } from '../loyalty/photo-check';
 import { authenticateMember } from '../loyalty/service';
@@ -66,6 +68,27 @@ const bearer = (c: Context) =>
 /** Message du client quand la photo ne montre pas de produit de l'enseigne. */
 export const photoRejectedMessage = (brand: string) =>
   `On ne voit pas de produit ${brand} sur ta photo…`;
+
+const percent = (confidence: number) => `${Math.round(confidence * 100)} %`;
+
+/**
+ * Photo reconnue sur le téléphone (lot 30, ADR 0039) : les étiquettes envoyées sont contrôlées
+ * de nouveau avec la même règle que l'application. Étiquettes sans nourriture : « à vérifier »
+ * (l'application ne les envoie jamais ; on ne refuse pas sur une donnée du téléphone).
+ */
+export function photoFromDevice(labels: readonly ImageLabel[]): PhotoAnalysis {
+  const verdict = evaluateFoodLabels(labels);
+  const seen = (verdict.accepted ? verdict.matched : labels.slice(0, 5))
+    .map((l) => `${l.label.replace(/\s+/g, ' ').slice(0, 40)} (${percent(l.confidence)})`)
+    .join(', ');
+  return verdict.accepted
+    ? { verdict: 'accepted', reason: `Reconnue sur le téléphone : ${seen}`, analyzer: DEVICE_ACTOR }
+    : {
+        verdict: 'doubtful',
+        reason: `Photo à vérifier : reconnue sur le téléphone sans nourriture (${seen})`,
+        analyzer: DEVICE_ACTOR,
+      };
+}
 
 /**
  * Ambassadeur (lots 15 et 17, ADR 0019 et 0022), monté sous /v1/tenants/:subdomain.
@@ -238,14 +261,11 @@ export function registerAmbassadorRoutes(app: Hono<Env>, deps: AmbassadorRoutesD
       memberId,
     );
     if (!loyaltyMember) return apiError(c, 'unauthorized', 'Compte fidélité introuvable');
-    // Verdict de la photo : seulement celui que le serveur a signé pour ce membre.
-    const photo = readPhotoCheckToken(
-      deps.tokenSecret,
-      tenant.id,
-      memberId,
-      parsed.data.photoCheck,
-      now(),
-    );
+    // Verdict de la photo : celui que le serveur a signé pour ce membre (anciennes versions), ou
+    // les étiquettes reconnues sur le téléphone (lot 30), contrôlées de nouveau ici.
+    const photo = parsed.data.photoOnDevice
+      ? photoFromDevice(parsed.data.photoOnDevice.labels)
+      : readPhotoCheckToken(deps.tokenSecret, tenant.id, memberId, parsed.data.photoCheck, now());
     if (photo?.verdict === 'rejected')
       return apiError(c, 'invalid_request', photoRejectedMessage(tenant.name));
     // Ticket photographié (lot 20) : seulement les données que le serveur a signées pour ce membre.
@@ -260,25 +280,50 @@ export function registerAmbassadorRoutes(app: Hono<Env>, deps: AmbassadorRoutesD
       );
       if (!ticketPhoto)
         return apiError(c, 'invalid_request', 'Photo du ticket expirée : reprends-la en photo');
-      const problem = ticketDateProblem(ticketPhoto.date, ticketPhoto.time, now());
+    }
+    // Ticket lu sur le téléphone (lot 30) : champs non sûrs, contrôlés ici ; l'achat n'est
+    // reconnu qu'une fois la vente retrouvée encaissée dans l'export Splash360 (ADR 0025).
+    const scan = parsed.data.ticketScan;
+    if (scan && !isCalendarDate(scan.date))
+      return apiError(c, 'invalid_request', 'Date du ticket invalide');
+    const read = ticketPhoto ?? scan ?? null;
+    if (read) {
+      const problem = ticketDateProblem(read.date, read.time, now());
       if (problem) return apiError(c, 'invalid_request', ticketDateMessage(problem));
     }
     // QR scanné : la référence est recalculée ici à partir du contenu brut (pas de confiance au client).
-    const ticketQr = ticketPhoto ? null : (parsed.data.ticketQr ?? null);
+    const ticketQr = read ? null : (parsed.data.ticketQr ?? null);
+    // Numéro tapé avec son total (lot 30) : s'il contient le `ticket_id`, le ticket est vérifié
+    // comme un QR de borne ; sinon il est « saisi à la main », vérifié par l'équipe.
+    const typedTotal = parsed.data.ticketTotalCents ?? null;
+    const typedTicketId =
+      typedTotal !== null && parsed.data.ticketRef ? ticketIdFromQr(parsed.data.ticketRef) : null;
     // QR de borne portant le `ticket_id` Splash360 : vérifié comme une photo, sans date ni total
     // (la journée vient de la date de participation, ADR 0025).
     const qrTicketId = ticketQr ? ticketIdFromQr(ticketQr) : null;
-    const ticket = ticketPhoto
-      ? ticketPhoto
+    const ticket = read
+      ? read
       : qrTicketId
         ? { ticketId: qrTicketId, date: null, time: null, totalCents: null }
-        : null;
+        : typedTicketId
+          ? { ticketId: typedTicketId, date: null, time: null, totalCents: typedTotal }
+          : null;
+    const manualTotalCents = ticket ? null : typedTotal;
     const ticketRef = ticket
       ? ticketRefFromTicketId(ticket.ticketId)
       : ticketQr
         ? ticketRefFromQr(ticketQr)
         : parsed.data.ticketRef;
     if (!ticketRef) return apiError(c, 'invalid_request', 'Numéro de ticket invalide');
+    const source = ticketPhoto
+      ? 'photo'
+      : scan
+        ? 'téléphone'
+        : ticketQr
+          ? 'QR'
+          : typedTicketId
+            ? 'saisie'
+            : null;
     const handle = parsed.data.instagramHandle;
     const events: AmbassadorEventInput[] = [
       {
@@ -286,18 +331,25 @@ export function registerAmbassadorRoutes(app: Hono<Env>, deps: AmbassadorRoutesD
         actor: CLIENT_ACTOR,
         detail: {
           ticketRef,
-          ticket: ticketPhoto ? 'photographié' : ticketQr ? 'scanné' : 'saisi',
+          ticket: ticketPhoto
+            ? 'photographié'
+            : scan
+              ? 'lu sur le téléphone'
+              : ticketQr
+                ? 'scanné'
+                : 'saisi',
           instagram: handle,
+          ...(manualTotalCents !== null ? { totalCents: manualTotalCents } : {}),
         },
       },
       ...(ticket
         ? [
             {
               type: 'ticket_read' as const,
-              actor: ticketPhoto ? 'IA' : CLIENT_ACTOR,
+              actor: ticketPhoto ? 'IA' : scan ? DEVICE_ACTOR : CLIENT_ACTOR,
               detail: {
                 ticketId: ticket.ticketId,
-                source: ticketPhoto ? 'photo' : 'QR',
+                source,
                 date: ticket.date,
                 time: ticket.time,
                 totalCents: ticket.totalCents,
@@ -327,8 +379,10 @@ export function registerAmbassadorRoutes(app: Hono<Env>, deps: AmbassadorRoutesD
         bonusPoints: s.bonusPoints,
         photoVerdict: photo?.verdict ?? null,
         photoReason: photo?.reason ?? 'Photo non analysée',
-        needsReview: photo?.verdict !== 'accepted',
+        // Ticket saisi à la main (lot 30) : toujours vérifié par l'équipe.
+        needsReview: photo?.verdict !== 'accepted' || manualTotalCents !== null,
         ticket,
+        manualTotalCents,
       },
       events,
     );

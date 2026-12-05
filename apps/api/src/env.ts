@@ -62,8 +62,13 @@ const envSchema = z.object({
   EXPO_ACCESS_TOKEN: z.string().optional(),
   /** E-mails transactionnels Brevo ; sans clé, les e-mails sont seulement journalisés. */
   BREVO_API_KEY: z.string().min(10).optional(),
-  /** Analyse de la photo « Ambassadeur » (lot 17) ; absente = vérification manuelle. */
+  /**
+   * Analyse de la photo et lecture du ticket « Ambassadeur » par l'IA (lots 17 et 20), pour les
+   * anciennes routes seulement (photo-check, ticket-photo). Lot 30 (ADR 0039) : la reconnaissance
+   * se fait sur le téléphone ; l'IA n'est appelée qu'avec AMBASSADOR_AI_LEGACY=1 et la clé.
+   */
   ANTHROPIC_API_KEY: z.string().min(10).optional(),
+  AMBASSADOR_AI_LEGACY: z.enum(['0', '1']).default('0'),
   AMBASSADOR_PHOTO_MODEL: z.string().min(3).optional(),
   EMAIL_SENDER: z.email().optional(),
   EMAIL_SENDER_NAME: z.string().default('Commande en ligne'),

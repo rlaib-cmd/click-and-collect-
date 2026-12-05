@@ -295,8 +295,9 @@ function build() {
     // Achat vérifié (lot 20) : copie des ventes et export Splash360 (sans identifiants : à vérifier).
     posSales: createPostgresPosSalesStore(sql),
     salesSource: splash360Client ? splash360SalesSource(splash360Client) : null,
-    // Sans clé : la photo est « à vérifier » par l'équipe (aucune clé dans le dépôt).
-    ...(anthropicKey
+    // Lot 30 (ADR 0039) : reconnaissance sur le téléphone. L'IA ne sert plus qu'aux anciennes
+    // routes, et seulement avec AMBASSADOR_AI_LEGACY=1 ; sinon photo « à vérifier », ticket tapé.
+    ...(anthropicKey && env('AMBASSADOR_AI_LEGACY') === '1'
       ? {
           photoAnalyzer: createClaudePhotoAnalyzer({
             apiKey: anthropicKey,
