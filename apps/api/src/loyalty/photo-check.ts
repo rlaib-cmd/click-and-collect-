@@ -18,7 +18,7 @@ export interface PhotoAnalysis {
   /** Raison courte, en français, adressée au client. */
   readonly reason: string;
   /** « IA » (analyse automatique) ou « manuel » (pas de clé : vérification par l'équipe). */
-  readonly analyzer: 'IA' | 'manuel';
+  readonly analyzer: 'IA' | 'manuel' | 'téléphone';
 }
 
 export interface PhotoContext {

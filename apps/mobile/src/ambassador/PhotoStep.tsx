@@ -13,18 +13,19 @@ const t = messages.ambassador;
 type Flow = ReturnType<typeof useAmbassadorFlow>;
 
 /**
- * Étape « photo » : photo du produit avec le cadre de l'enseigne, analysée par le serveur
- * (jamais conservée) ; « Suivant » si elle n'est pas refusée.
+ * Étape « photo » (applications seulement) : photo du produit reconnue sur le téléphone, jamais
+ * envoyée (lot 30, ADR 0039) ; « Reprendre la photo » si on n'y voit pas à manger, « Suivant »
+ * sinon.
  */
 export function PhotoStep({
   flow,
 }: {
-  flow: Pick<Flow, 'story' | 'photo' | 'analyzing' | 'choosePhoto' | 'setStep'>;
+  flow: Pick<Flow, 'story' | 'photo' | 'analyzing' | 'choosePhoto' | 'setStep' | 'error'>;
 }) {
   const { config, palette, style, radii } = useTenant();
   const brand = config.tenant.name;
   const { story, photo } = flow;
-  const feedback = photo ? photoFeedback(photo.verdict, brand) : null;
+  const feedback = photo ? photoFeedback(photo.verdict) : null;
   return (
     <>
       <Text style={[ambassadorStyles.h1, titleStyle(style), { color: palette.text }]}>
@@ -52,7 +53,8 @@ export function PhotoStep({
           {feedback.text}
         </Text>
       ) : null}
-      <Text style={{ color: palette.textMuted, fontSize: 13 }}>{t.consent(brand)}</Text>
+      {flow.error ? <Text style={{ color: palette.accent }}>{flow.error}</Text> : null}
+      <Text style={{ color: palette.textMuted, fontSize: 13 }}>{t.consent}</Text>
       <PrimaryButton
         label={story ? t.retakePhoto : t.takePhoto}
         disabled={flow.analyzing}

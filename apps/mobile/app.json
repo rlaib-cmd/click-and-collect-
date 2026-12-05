@@ -2,7 +2,7 @@
   "expo": {
     "name": "Splash360 Commande",
     "slug": "claude-splash360",
-    "version": "1.2.3",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "splash360",
@@ -56,9 +56,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "L’application utilise la caméra pour scanner le QR code de ton ticket de caisse.",
+          "cameraPermission": "L’application utilise la caméra pour scanner le QR code de ton ticket de caisse et, pour le programme ambassadeur, prendre en photo ton ticket et ton produit. Les photos sont analysées sur ton téléphone et ne sont pas envoyées.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "L’application utilise la caméra pour scanner le QR code de ton ticket de caisse et, pour le programme ambassadeur, prendre en photo ton ticket et ton produit. Les photos sont analysées sur ton téléphone et ne sont pas envoyées.",
+          "photosPermission": "L’application n’ouvre ta photothèque que si tu choisis toi-même une photo. Les photos sont analysées sur ton téléphone et ne sont pas envoyées.",
+          "microphonePermission": false
         }
       ],
       "expo-notifications",

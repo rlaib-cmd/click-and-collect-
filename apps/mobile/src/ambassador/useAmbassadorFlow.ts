@@ -1,73 +1,47 @@
 import {
   TICKET_PHOTO_MAX_AGE_DAYS,
   ticketRefFromQr,
-  ticketRefSchema,
   type AmbassadorEntryDto,
 } from '@splash360/contracts';
 import { messages } from '@splash360/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiRequestError } from '@/api/client';
+import { useAmbassador, useAmbassadorEntry, useAmbassadorProfile } from '@/api/hooks';
 import {
-  useAmbassador,
-  useAmbassadorEntry,
-  useAmbassadorProfile,
-  usePhotoCheck,
-  useTicketPhoto,
-} from '@/api/hooks';
-import {
+  amountInput,
   displayHandle,
   handleForCopy,
-  ticketReadSummary,
+  photoOutcome,
+  ticketFields,
+  ticketOutcome,
   type AmbassadorStep,
+  type PhotoCheck,
+  type Receipt,
 } from '@/lib/ambassador';
 import { useLoyalty } from '@/loyalty/LoyaltyProvider';
-import { useTenant } from '@/tenant/TenantProvider';
-import {
-  composeStory,
-  copyText,
-  photoForCheck,
-  photoSupported,
-  pickPhoto,
-  shareStory,
-  type Story,
-} from './media';
+import { labelImage, recognizeText } from '../../modules/photo-recognition';
+import { copyText, photoSupported, pickPhoto, shareStory, type Story } from './media';
 
 const t = messages.ambassador;
 
-/** Résultat de l'analyse de la photo : verdict signé par le serveur, ou analyse impossible. */
-export type PhotoCheck =
-  | { readonly verdict: 'accepted' | 'rejected' | 'doubtful'; readonly token: string }
-  | { readonly verdict: 'error' };
+export type { PhotoCheck, Receipt };
 
 /**
- * Ticket photographié (lot 20) : données lues par l'IA, signées par le serveur, à confirmer par
- * le client ; ou lecture impossible (il tape alors le numéro).
- */
-export type Receipt =
-  | {
-      readonly kind: 'read';
-      readonly summary: string;
-      readonly token: string;
-      readonly confirmed: boolean;
-    }
-  | { readonly kind: 'failed'; readonly message: string };
-
-/**
- * Parcours ambassadeur (lots 15, 17 et 20) : étape en cours, ticket (saisi, scanné ou
- * photographié), photo du produit et son analyse, story, participation enregistrée, et les
- * actions de chaque étape. Les actions ne servent qu'une fois le programme chargé et actif.
+ * Parcours ambassadeur (lots 15, 17, 20 et 30) : étape en cours, ticket (lu sur le téléphone,
+ * scanné, ou numéro et montant tapés), photo du produit reconnue sur le téléphone, story,
+ * participation enregistrée, et les actions de chaque étape. Aucune photo n'est envoyée au
+ * serveur (ADR 0039) : seulement les champs lus sur le ticket et les étiquettes de la photo.
  */
 export function useAmbassadorFlow() {
-  const { config, palette } = useTenant();
   const { memberToken } = useLoyalty();
   const program = useAmbassador();
   const profile = useAmbassadorProfile(memberToken);
   const entry = useAmbassadorEntry(memberToken);
-  const check = usePhotoCheck(memberToken);
-  const ticketPhoto = useTicketPhoto(memberToken);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [readingTicket, setReadingTicket] = useState(false);
   const [step, setStep] = useState<AmbassadorStep>('intro');
   const [ticket, setTicket] = useState('');
+  const [ticketTotal, setTicketTotal] = useState('');
   // Contenu brut du QR scanné (envoyé au serveur seulement, qui en déduit lui-même le ticket).
   const [ticketQr, setTicketQr] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -82,6 +56,7 @@ export function useAmbassadorFlow() {
   const closeScanner = useCallback(() => setScanning(false), []);
   const [story, setStory] = useState<Story | null>(null);
   const [photo, setPhoto] = useState<PhotoCheck | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
   const [created, setCreated] = useState<AmbassadorEntryDto | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
@@ -89,83 +64,60 @@ export function useAmbassadorFlow() {
     const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
-  const brand = config.tenant.name;
   const instagramHandle = program.data?.enabled ? program.data.instagramHandle : '';
   const savedHandle = profile.data?.instagramHandle ?? null;
-  const receiptToken = receipt?.kind === 'read' && receipt.confirmed ? receipt.token : null;
+  const ticketRead = receipt?.kind === 'read' && receipt.confirmed;
 
-  /** « Achat vérifié » : le ticket est lu par le serveur (copie réduite, jamais conservée). */
+  /** « Achat vérifié » : le ticket est lu sur le téléphone ; la photo ne quitte pas l'appareil. */
   const takeTicketPhoto = async () => {
-    const file = await pickPhoto();
-    if (!file) return;
+    const picked = await pickPhoto();
+    if (!picked) return;
     setError(null);
     setTicketQr(null);
     setReceipt(null);
-    const sample = await photoForCheck(file).catch(() => null);
-    if (!sample) return setReceipt({ kind: 'failed', message: t.ticketPhotoError });
-    ticketPhoto.mutate(sample, {
-      onSuccess: (r) => {
-        const summary = ticketReadSummary(r);
-        setReceipt(
-          summary && r.token
-            ? { kind: 'read', summary, token: r.token, confirmed: false }
-            : { kind: 'failed', message: t.ticketUnreadable },
-        );
-      },
-      onError: (e) =>
-        setReceipt({
-          kind: 'failed',
-          message:
-            e instanceof ApiRequestError && e.code === 'invalid_request'
-              ? t.ticketDateRejected(TICKET_PHOTO_MAX_AGE_DAYS)
-              : t.ticketPhotoError,
-        }),
-    });
+    if (picked === 'denied') return setError(t.cameraDenied);
+    setReadingTicket(true);
+    const outcome = ticketOutcome(await recognizeText(picked.uri), new Date());
+    setReadingTicket(false);
+    setReceipt(outcome);
+    // Ticket illisible : ce qui a pu être lu pré-remplit la saisie.
+    if (outcome.kind === 'failed') {
+      if (outcome.prefill.ref) setTicket(outcome.prefill.ref);
+      if (outcome.prefill.totalCents !== null)
+        setTicketTotal(amountInput(outcome.prefill.totalCents));
+    }
   };
 
   const nextFromTicket = () => {
-    if (receiptToken) {
-      setError(null);
-      return setStep(photoSupported ? 'photo' : 'story');
-    }
-    const parsed = ticketRefSchema.safeParse(ticket);
-    if (!parsed.success) return setError(t.invalidTicket);
+    const checked = ticketFields({ receipt, ticketQr, ticket, total: ticketTotal });
+    if (!checked.ok) return setError(checked.error);
     setError(null);
     setStep(photoSupported ? 'photo' : 'story');
   };
 
+  /** Photo du produit, reconnue sur le téléphone (étiquettes « nourriture » ou « boisson »). */
   const choosePhoto = async () => {
-    const file = await pickPhoto();
-    if (!file) return;
+    const picked = await pickPhoto();
+    if (!picked) return;
+    if (picked === 'denied') return setError(t.cameraDenied);
+    setError(null);
     setPhoto(null);
-    setStory(
-      await composeStory(file, {
-        brand,
-        primary: palette.primary,
-        onPrimary: palette.onPrimary,
-        background: palette.background,
-        handle: displayHandle(instagramHandle),
-      }),
-    );
-    // Analyse : une copie réduite part au serveur, qui ne la garde pas.
-    const sample = await photoForCheck(file).catch(() => null);
-    if (!sample) return setPhoto({ verdict: 'error' });
-    check.mutate(sample, {
-      onSuccess: (r) => setPhoto({ verdict: r.verdict, token: r.token }),
-      onError: () => setPhoto({ verdict: 'error' }),
-    });
+    setStory({ url: picked.uri });
+    setAnalyzing(true);
+    setPhoto(photoOutcome(await labelImage(picked.uri)));
+    setAnalyzing(false);
   };
 
   /** Enregistre la participation (une seule fois pour ce parcours). */
   const register = (handle: string, then?: () => void) => {
     if (created) return then?.();
+    const checked = ticketFields({ receipt, ticketQr, ticket, total: ticketTotal });
+    if (!checked.ok) return setError(checked.error);
     entry.mutate(
       {
-        ...(receiptToken
-          ? { ticketPhoto: receiptToken }
-          : { ticketRef: ticket, ...(ticketQr ? { ticketQr } : {}) }),
+        ...checked.fields,
         instagramHandle: handle,
-        ...(photo && photo.verdict !== 'error' ? { photoCheck: photo.token } : {}),
+        ...(photo?.verdict === 'accepted' ? { photoOnDevice: { labels: [...photo.labels] } } : {}),
       },
       {
         onSuccess: (e) => {
@@ -176,8 +128,8 @@ export function useAmbassadorFlow() {
           setError(
             e instanceof ApiRequestError && e.code === 'conflict'
               ? t.ticketUsed
-              : e instanceof ApiRequestError && e.code === 'invalid_request' && receiptToken
-                ? t.ticketPhotoExpired
+              : e instanceof ApiRequestError && e.code === 'invalid_request' && ticketRead
+                ? t.ticketDateRejected(TICKET_PHOTO_MAX_AGE_DAYS)
                 : t.error,
           ),
       },
@@ -191,7 +143,7 @@ export function useAmbassadorFlow() {
     void copyText(handleForCopy(instagramHandle)).then((ok) => {
       if (ok) setToast(t.nameCopied);
     });
-    void shareStory(story, `${config.tenant.subdomain}-story.jpg`, displayHandle(instagramHandle))
+    void shareStory(story, displayHandle(instagramHandle))
       .then((r) => {
         if (r === 'downloaded') setToast(t.imageSaved);
       })
@@ -212,6 +164,8 @@ export function useAmbassadorFlow() {
     setStep,
     ticket,
     setTicket,
+    ticketTotal,
+    setTicketTotal,
     ticketQr,
     setTicketQr,
     scanning,
@@ -220,12 +174,12 @@ export function useAmbassadorFlow() {
     closeScanner,
     receipt,
     setReceipt,
-    readingTicket: ticketPhoto.isPending,
+    readingTicket,
     takeTicketPhoto,
     nextFromTicket,
     story,
     photo,
-    analyzing: check.isPending,
+    analyzing,
     choosePhoto,
     created,
     sending: entry.isPending,

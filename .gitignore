@@ -7,6 +7,10 @@ apps/admin/out/
 web-build/
 ios/
 android/
+# Code natif des modules locaux de l'application (lot 30) : versionné, contrairement aux
+# projets ios/ et android/ générés par `expo prebuild`.
+!apps/mobile/modules/*/ios/
+!apps/mobile/modules/*/android/
 *.tsbuildinfo
 coverage/
 .env

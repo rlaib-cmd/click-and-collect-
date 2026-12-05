@@ -198,7 +198,7 @@ dans le dépôt ni par message) :
 | `STRIPE_PAYMENT_DOMAINS` | Domaine web de production (Apple Pay / Google Pay) | Équipe |
 | `BREVO_API_KEY`, `EMAIL_SENDER`, `EMAIL_SENDER_NAME` | Clé Brevo de production, expéditeur vérifié | Propriétaire (Brevo) |
 | `LOYALTY_OTP=1`, `LOYALTY_DEMO_LOGIN=0` | Déjà posés | — |
-| `ANTHROPIC_API_KEY` | Lecture des tickets et des photos (ambassadeur) | Propriétaire |
+| `ANTHROPIC_API_KEY`, `AMBASSADOR_AI_LEGACY` | Plus nécessaires depuis le lot 30 (ADR 0039) : reconnaissance sur le téléphone. Seulement si l'on veut garder l'IA des anciennes routes : `AMBASSADOR_AI_LEGACY=1` et la clé | Propriétaire |
 | `YOUFID_ACCOUNTS` | `{"chickenstreet":{"login":"…","password":"…"}}` (une ligne) | Propriétaire / Splash360 |
 | `ADMIN_URL` | URL du back-office de production | Équipe |
 | Jamais en production | `OTP_DEBUG_ECHO`, `NEXT_PUBLIC_SHOW_TEST_ACCOUNTS` | — |
@@ -305,6 +305,33 @@ qui l'utilise. L'app installée (iOS/Android) a besoin d'un nouveau build EAS po
    par l'équipe et ne sont jamais crédités automatiquement.
 3. Rien à planifier : la vérification passe dans la même tâche « ambassadeur » (une page de
    l'export par minute au plus).
+
+## Reconnaissance des photos sur le téléphone (lot 30, ADR 0039)
+
+1. Migration `20261206000000_ambassador_ticket_manual.sql` (recette puis production), **avant**
+   l'API qui l'utilise : état `manual` du ticket (saisi à la main avec son total, à vérifier).
+2. API : sans `AMBASSADOR_AI_LEGACY=1`, les anciennes routes `photo-check` et `ticket-photo`
+   répondent sans IA (photo « à vérifier », ticket à taper) : plus aucun appel payant. Le secret
+   `ANTHROPIC_API_KEY` peut être retiré de la fonction Edge et du serveur Node.
+3. **Nouveau build EAS obligatoire** (module local `photo-recognition`, `expo-image-picker`,
+   `expo-sharing`) : version **1.3.0** dans `apps/mobile/app.json` (`runtimeVersion` suit la
+   version : aucune mise à jour OTA de ce code n'atteint un binaire 1.2.x).
+   - Premier build : vérifier que Gradle trouve `com.google.mlkit:image-labeling` et
+     `com.google.mlkit:text-recognition` (versions à confirmer, ADR 0039) et que le pod
+     `PhotoRecognition` (framework Vision) compile.
+   - À tester sur un build de développement ou de prévisualisation (pas Expo Go, où les étapes
+     photo sont masquées) : photo d'un plat (acceptée), d'un objet (« reprends la photo »), d'un
+     ticket Splash360 (identifiant, date, heure, total proposés), d'un ticket illisible (saisie
+     pré-remplie, participation « à vérifier » au back-office).
+4. Permissions (`app.json`) :
+   - iOS : `NSCameraUsageDescription` (texte commun à `expo-camera` et `expo-image-picker` : QR,
+     photo du ticket et du produit, analysées sur le téléphone), `NSPhotoLibraryUsageDescription`
+     (exigée par `expo-image-picker`, non utilisée : l'application ne prend que des photos) ;
+   - Android : `CAMERA` (déjà présente) ; `RECORD_AUDIO` retirée (`microphonePermission: false`).
+   - Fiches des boutiques : la photo n'est plus envoyée ni conservée (données collectées : seuls
+     l'identifiant, la date, l'heure et le montant du ticket).
+5. Version web : les étapes photo affichent l'invitation à télécharger l'application ; rien à
+   configurer.
 
 ## Cartes bancaires enregistrées (lot 18, ADR 0023)
 

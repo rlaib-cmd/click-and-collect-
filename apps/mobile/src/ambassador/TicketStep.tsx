@@ -13,8 +13,9 @@ const t = messages.ambassador;
 type Flow = ReturnType<typeof useAmbassadorFlow>;
 
 /**
- * Étape « ticket » : photo du ticket lue par le serveur (à confirmer), QR scanné, ou numéro
- * saisi ; puis « Suivant ».
+ * Étape « ticket » : photo du ticket lue sur le téléphone (à confirmer), QR scanné, ou numéro et
+ * montant tapés (vérifiés par le restaurant) ; puis « Suivant ». Sur le web, la photo est
+ * remplacée par l'invitation à télécharger l'application (lot 30, ADR 0039).
  */
 export function TicketStep({
   flow,
@@ -31,13 +32,15 @@ export function TicketStep({
     | 'takeTicketPhoto'
     | 'ticket'
     | 'setTicket'
+    | 'ticketTotal'
+    | 'setTicketTotal'
     | 'ticketQr'
     | 'setTicketQr'
     | 'error'
     | 'nextFromTicket'
   >;
 }) {
-  const { palette, style } = useTenant();
+  const { config, palette, style } = useTenant();
   const { receipt, ticket } = flow;
   return (
     <>
@@ -95,7 +98,11 @@ export function TicketStep({
                 </Text>
               ) : null}
             </>
-          ) : null}
+          ) : (
+            <Text accessibilityRole="text" style={{ color: palette.text, fontWeight: '700' }}>
+              {t.appOnly(config.tenant.name)}
+            </Text>
+          )}
           <PrimaryButton label={t.scanTicket} onPress={() => flow.setScanning(true)} />
           <Text style={{ color: palette.textMuted, textAlign: 'center' }}>{t.orType}</Text>
           <Text style={{ color: palette.text, fontWeight: '700' }}>{t.ticketLabel}</Text>
@@ -108,6 +115,18 @@ export function TicketStep({
             accessibilityLabel={t.ticketLabel}
             style={[ambassadorStyles.input, { borderColor: palette.border, color: palette.text }]}
           />
+          <Text style={{ color: palette.textMuted, fontSize: 13 }}>{t.ticketNumberHint}</Text>
+          <Text style={{ color: palette.text, fontWeight: '700' }}>{t.ticketTotalLabel}</Text>
+          <TextInput
+            value={flow.ticketTotal}
+            onChangeText={flow.setTicketTotal}
+            placeholder={t.ticketTotalPlaceholder}
+            placeholderTextColor={palette.textMuted}
+            keyboardType="decimal-pad"
+            accessibilityLabel={t.ticketTotalLabel}
+            style={[ambassadorStyles.input, { borderColor: palette.border, color: palette.text }]}
+          />
+          <Text style={{ color: palette.textMuted, fontSize: 13 }}>{t.manualHint}</Text>
         </>
       )}
       {flow.error ? <Text style={{ color: palette.accent }}>{flow.error}</Text> : null}

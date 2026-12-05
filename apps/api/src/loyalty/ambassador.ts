@@ -20,6 +20,8 @@ export interface AmbassadorDeps {
 /** Auteurs automatiques journalisés dans l'historique. */
 export const SYSTEM_ACTOR = 'système';
 export const CLIENT_ACTOR = 'client';
+/** Reconnaissance faite sur le téléphone du client (lot 30, ADR 0039) : donnée non sûre. */
+export const DEVICE_ACTOR = 'téléphone';
 
 /**
  * Contrôle « la story est-elle toujours en ligne ? » (lot 17, ADR 0022). Tant que l'API Meta
@@ -52,7 +54,9 @@ export const toEntryDto = (e: AmbassadorEntry): AmbassadorEntryDto => ({
   creditDueAt: iso(e.creditDueAt),
   photoVerdict: e.photoVerdict,
   decidedAt: iso(e.decidedAt),
-  ticketCheck: e.ticketCheck,
+  // Ticket saisi à la main (lot 30) : « non vérifié » pour le client (étape « à vérifier ») ; les
+  // versions installées de l'application ne connaissent pas l'état `manual`.
+  ticketCheck: e.ticketCheck === 'manual' ? 'unverified' : e.ticketCheck,
 });
 
 export const toAdminEntryDto = (
@@ -60,6 +64,7 @@ export const toAdminEntryDto = (
   events: readonly AmbassadorEvent[],
 ): AdminAmbassadorEntryDto => ({
   ...toEntryDto(e),
+  ticketCheck: e.ticketCheck,
   memberId: e.memberId,
   instagramHandle: e.instagramHandle,
   scanned: e.ticketQr !== null,

@@ -4,9 +4,6 @@ import {
   ambassadorEntriesSchema,
   ambassadorEntrySchema,
   ambassadorProfileSchema,
-  photoCheckResponseSchema,
-  ticketPhotoResponseSchema,
-  type PhotoCheckRequest,
   availabilitySchema,
   type AmbassadorEntryRequest,
   deliveryCheckSchema,
@@ -349,35 +346,5 @@ export function useSaveAmbassadorProfile(memberToken: string | null) {
     onSuccess: (data) => {
       client.setQueryData(['ambassador-profile', sub, memberToken], data);
     },
-  });
-}
-
-/** Analyse de la photo (lot 17) : la photo est envoyée pour vérification, jamais conservée. */
-export function usePhotoCheck(memberToken: string | null) {
-  const { config } = useTenant();
-  const sub = config.tenant.subdomain;
-  return useMutation({
-    mutationFn: (body: PhotoCheckRequest) =>
-      apiPost(
-        `/v1/tenants/${sub}/ambassador/photo-check`,
-        body,
-        photoCheckResponseSchema,
-        memberFetch(memberToken),
-      ),
-  });
-}
-
-/** « Achat vérifié » (lot 20) : lecture du ticket de caisse photographié (jamais conservé). */
-export function useTicketPhoto(memberToken: string | null) {
-  const { config } = useTenant();
-  const sub = config.tenant.subdomain;
-  return useMutation({
-    mutationFn: (body: PhotoCheckRequest) =>
-      apiPost(
-        `/v1/tenants/${sub}/ambassador/ticket-photo`,
-        body,
-        ticketPhotoResponseSchema,
-        memberFetch(memberToken),
-      ),
   });
 }
