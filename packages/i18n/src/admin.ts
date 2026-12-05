@@ -724,9 +724,12 @@ export const adminFr = {
       verified: 'Achat vérifié',
       unpaid: 'Commande annulée en caisse',
       not_found: 'Ticket introuvable : à vérifier',
+      manual: 'Saisi à la main : à vérifier',
     },
     ticketCheckHint:
-      'Ticket photographié : numéro, date et total lus par l’IA, puis comparés aux ventes de la caisse Splash360.',
+      'Ticket lu sur le téléphone du client (ou photographié) : identifiant, date et total comparés aux ventes de la caisse Splash360. Saisi à la main : comparez le numéro et le total au ticket avant de valider.',
+    /** Ticket saisi à la main (lot 30) : total tapé par le client. */
+    ticketTyped: (amount: string) => `Total tapé par le client : ${amount}`,
     /** Identifiant de vente raccourci (8 premiers caractères), journée ou origine, montant. */
     ticketRead: (shortId: string, when: string, amount: string | null) =>
       `Ticket ${shortId}… · ${when}${amount ? ` · ${amount}` : ''}`,
@@ -764,7 +767,7 @@ export const adminFr = {
       credited: 'Points crédités',
       credit_failed: 'Crédit en échec',
       rejected: 'Refusée',
-      ticket_read: 'Ticket lu sur la photo',
+      ticket_read: 'Ticket lu',
       ticket_checked: 'Ticket vérifié auprès de la caisse',
     },
     by: (actor: string) => `par ${actor}`,
@@ -773,6 +776,7 @@ export const adminFr = {
       système: 'le système',
       IA: 'l’IA',
       manuel: 'vérification manuelle (sans IA)',
+      téléphone: 'le téléphone du client',
     } as Readonly<Record<string, string>>,
     detailLabel: {
       ticketRef: 'ticket',
@@ -785,10 +789,10 @@ export const adminFr = {
       result: 'résultat',
       points: 'points',
       ticketId: 'ticket',
-      source: 'lu par',
+      source: 'source',
       date: 'date',
       time: 'heure',
-      totalCents: 'total lu',
+      totalCents: 'total',
       jour: 'journée comptable',
       saleTotalCents: 'total en caisse',
       totalDiffers: 'total différent',

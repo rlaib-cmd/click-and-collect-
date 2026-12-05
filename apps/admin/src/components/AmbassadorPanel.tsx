@@ -254,6 +254,8 @@ export function AmbassadorPanel() {
                             e.ticketTotalCents !== null ? euros(e.ticketTotalCents) : null,
                           )}
                         </div>
+                      ) : e.ticketCheck === 'manual' && e.ticketTotalCents !== null ? (
+                        <div className="muted">{t.ticketTyped(euros(e.ticketTotalCents))}</div>
                       ) : null}
                     </td>
                     <td>@{e.instagramHandle}</td>
