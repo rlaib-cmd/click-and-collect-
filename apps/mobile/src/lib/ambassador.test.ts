@@ -1,4 +1,5 @@
 import type { AmbassadorEntryDto } from '@splash360/contracts';
+import { messages } from '@splash360/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   displayHandle,
@@ -49,7 +50,7 @@ describe('ambassadeur', () => {
   it('rend chaque étape lisible pour le client, sans promettre ce qui n’est pas fait', () => {
     expect(stageLabel(entry({}), 'Bills Burger')).toBe('En attente de la mention de Bills Burger');
     expect(stageLabel(entry({ stage: 'to_review' }), 'Bills Burger')).toBe(
-      'Photo en cours de vérification par le restaurant',
+      'En cours de vérification par le restaurant',
     );
     expect(
       stageLabel(
@@ -61,14 +62,16 @@ describe('ambassadeur', () => {
     expect(stageLabel(entry({ stage: 'rejected' }), 'B')).toBe('Participation refusée');
   });
 
-  it('bloque seulement une photo refusée par l’analyse', () => {
-    expect(photoFeedback('rejected', 'Bills Burger')).toEqual({
-      text: 'On ne voit pas de produit Bills Burger sur ta photo… Reprends-la en montrant bien ton produit.',
+  it('bloque seulement une photo sans nourriture (lot 30)', () => {
+    expect(photoFeedback('rejected')).toEqual({
+      text: 'On ne voit pas de nourriture sur ta photo… Reprends-la en montrant bien ton produit.',
       blocking: true,
     });
-    expect(photoFeedback('accepted', 'B').blocking).toBe(false);
-    expect(photoFeedback('doubtful', 'B').blocking).toBe(false);
-    expect(photoFeedback('error', 'B').blocking).toBe(false);
+    expect(photoFeedback('accepted').blocking).toBe(false);
+    expect(photoFeedback('unavailable')).toEqual({
+      text: messages.ambassador.photoCheckError,
+      blocking: false,
+    });
   });
 });
 
@@ -86,26 +89,14 @@ describe('achat vérifié (lot 20)', () => {
 
   it('résume ce qui a été lu sur le ticket (identifiant raccourci), pour confirmation', () => {
     const read = {
-      readable: true,
       ticketId: '6f1c1c2e-0000-4000-8000-00000000000b',
       date: '2026-11-24',
       time: '12:41',
       totalCents: 1230,
-      token: 'r1.x.y',
     };
     expect(ticketReadSummary(read)).toBe('Ticket 6f1c1c2e… · 24/11/2026 à 12:41 · 12,30\u00a0€');
     expect(ticketReadSummary({ ...read, time: null, totalCents: null })).toBe(
       'Ticket 6f1c1c2e… · 24/11/2026',
     );
-    expect(
-      ticketReadSummary({
-        readable: false,
-        ticketId: null,
-        date: null,
-        time: null,
-        totalCents: null,
-        token: null,
-      }),
-    ).toBeNull();
   });
 });

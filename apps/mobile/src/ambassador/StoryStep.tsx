@@ -37,7 +37,7 @@ export function StoryStep({
     | 'sending'
   >;
 }) {
-  const { palette, style, radii } = useTenant();
+  const { config, palette, style, radii } = useTenant();
   const { story } = flow;
   return (
     <>
@@ -66,7 +66,7 @@ export function StoryStep({
           <LinkButton label={t.editPhoto} onPress={() => flow.setStep('photo')} />
         </>
       ) : (
-        <Text style={{ color: palette.textMuted }}>{t.photoNative}</Text>
+        <Text style={{ color: palette.textMuted }}>{t.appOnly(config.tenant.name)}</Text>
       )}
       {flow.toast ? (
         <View

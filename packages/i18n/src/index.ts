@@ -518,9 +518,9 @@ export const fr = {
     steps: {
       ticket: 'Ton ticket de caisse',
       ticketHint:
-        'Prends ton ticket en photo, scanne son QR code ou tape son numéro : une story par ticket.',
+        'Prends ton ticket en photo, scanne son QR code ou tape son numéro et son montant : une story par ticket.',
       photo: 'Photographie ton burger',
-      photoHint: (brand: string) => `L’appli ajoute le cadre ${brand} à ta photo.`,
+      photoHint: (brand: string) => `Montre bien ton produit ${brand} : c’est cette photo que tu partageras en story.`,
       tag: (brand: string) => `Tague ${brand} en story`,
       tagHint: 'Dans Instagram, ajoute le sticker @Mention et choisis ce compte.',
       bonus: (points: number) => `+${points} points`,
@@ -532,20 +532,29 @@ export const fr = {
     membersOnly: 'Rejoins le club pour gagner tes points.',
     join: 'Rejoindre le club',
     ticketLabel: 'Numéro du ticket de caisse',
-    ticketPlaceholder: 'Ex. : BB-1042',
+    ticketPlaceholder: 'Ex. : T2611-C1907-00457',
+    /* Lot 30 (ADR 0039) : ticket illisible, numéro et montant tapés, vérifiés par le restaurant. */
+    ticketNumberHint: 'Le numéro après « Ticket : » en bas de ton ticket.',
+    ticketTotalLabel: 'Montant total du ticket',
+    ticketTotalPlaceholder: 'Ex. : 12,30',
+    invalidTotal: 'Montant invalide : tape le total payé, par exemple 12,30.',
+    manualHint: 'Ticket tapé à la main : le restaurant le vérifiera avant de créditer tes points.',
     scanTicket: 'Scanner le QR de mon ticket',
     scanHint: 'Place le QR code de ton ticket dans le cadre.',
     scanClose: 'Fermer la caméra',
     scanRetry: 'Scanner à nouveau',
     scanTyped: 'Taper le numéro à la place',
     scanned: (ref: string) => `Ticket lu : ${ref}`,
-    orType: 'ou tape le numéro',
+    orType: 'ou tape le numéro et le montant',
     cameraUnavailable: 'Caméra indisponible ou refusée : tape le numéro de ton ticket ci-dessous.',
     cameraPermission: 'Autoriser la caméra',
     next: 'Continuer',
     takePhoto: 'Prendre en photo mon burger',
     changePhoto: 'Changer de photo',
-    photoNative: 'La photo avec le cadre arrive dans la prochaine version de l’application.',
+    /* Lot 30 (ADR 0039) : les photos sont reconnues sur le téléphone, dans l'application seulement. */
+    appOnly: (brand: string) =>
+      `La photo du ticket et de ton produit se fait dans l’application ${brand} : télécharge-la (ou mets-la à jour) depuis l’App Store ou Google Play.`,
+    cameraDenied: 'Accès à la caméra refusé : autorise-le dans les réglages de ton téléphone.',
     previewTitle: 'Aperçu de ta story',
     accountTitle: 'Le compte à taguer en story',
     copy: 'Copier',
@@ -564,14 +573,13 @@ export const fr = {
     invalidHandle: 'Compte Instagram invalide.',
     error: 'Envoi impossible pour le moment. Réessaie dans un instant.',
     /* Lot 17 : compte mémorisé, analyse de la photo, partage, étapes et historique. */
-    consent: (brand: string) =>
-      `En continuant, ta photo est analysée automatiquement pour vérifier qu’on y voit un produit ${brand}. Elle n’est pas conservée.`,
+    consent:
+      'Ta photo est analysée sur ton téléphone pour vérifier qu’on y voit à manger ou à boire. Elle n’est envoyée à personne.',
     analyzing: 'Vérification de ta photo…',
     photoAccepted: 'Photo validée ✓',
-    photoRejected: (brand: string) =>
-      `On ne voit pas de produit ${brand} sur ta photo… Reprends-la en montrant bien ton produit.`,
-    photoDoubtful: 'Ta photo sera vérifiée par le restaurant : tu peux continuer.',
-    photoCheckError: 'Vérification impossible pour le moment : le restaurant vérifiera ta photo.',
+    photoRejected:
+      'On ne voit pas de nourriture sur ta photo… Reprends-la en montrant bien ton produit.',
+    photoCheckError: 'Vérification impossible sur ce téléphone : le restaurant vérifiera ta photo.',
     retakePhoto: 'Reprendre la photo',
     editPhoto: 'Modifier ma photo',
     shareInstagram: 'Partager en story Instagram',
@@ -584,13 +592,13 @@ export const fr = {
     instagramMissing: 'Enregistre d’abord ton compte Instagram.',
     stage: {
       pending: (brand: string) => `En attente de la mention de ${brand}`,
-      to_review: 'Photo en cours de vérification par le restaurant',
+      to_review: 'En cours de vérification par le restaurant',
       mention_received: (points: number, when: string) =>
         `Mention reçue — +${points} points le ${when}`,
       credited: (points: number) => `+${points} points crédités`,
       rejected: 'Participation refusée',
     },
-    /* Lot 20 (ADR 0025) : « Achat vérifié », ticket de caisse photographié et lu par l'IA. */
+    /* Lot 20 (ADR 0025) puis lot 30 (ADR 0039) : « Achat vérifié », ticket lu sur le téléphone. */
     photoTicket: 'Prendre mon ticket en photo',
     photoTicketHint:
       'Le plus simple : on lit ton ticket et on vérifie ton achat auprès du restaurant.',
@@ -602,14 +610,13 @@ export const fr = {
     ticketReadConfirm: 'Les informations sont justes',
     ticketRetake: 'Reprendre la photo du ticket',
     ticketUnreadable:
-      'On n’arrive pas à lire ton ticket. Reprends la photo bien à plat et éclairée, ou tape son numéro ci-dessous.',
+      'On n’arrive pas à lire ton ticket. Reprends la photo bien à plat et éclairée, ou tape son numéro et son montant ci-dessous.',
     ticketPhotoError:
-      'Lecture impossible pour le moment : tape le numéro de ton ticket ci-dessous.',
+      'Lecture impossible sur ce téléphone : tape le numéro et le montant de ton ticket ci-dessous.',
     ticketDateRejected: (days: number) =>
       `Ce ticket ne peut pas servir : seuls les achats des ${days} derniers jours comptent (ou la date a été mal lue). Reprends la photo ou tape le numéro.`,
-    ticketPhotoExpired: 'La photo du ticket a expiré : reprends-la.',
     ticketConsent:
-      'Ta photo du ticket est lue automatiquement (identifiant du ticket, date, heure, montant), puis effacée : elle n’est pas conservée.',
+      'Ton ticket est lu sur ton téléphone : seuls son identifiant, sa date, son heure et son montant sont envoyés, jamais la photo.',
     ticketCheck: {
       verified: 'Achat vérifié',
       pending: 'Vérification du ticket en cours',
@@ -621,7 +628,7 @@ export const fr = {
     historyTicket: (ref: string) => `Ticket ${ref}`,
     legalTitle: 'Programme ambassadeur : photo et story Instagram',
     legal: (brand: string) =>
-      `Pour participer, tu envoies une photo de ton achat. Elle est analysée automatiquement (intelligence artificielle) ou par l’équipe de ${brand}, uniquement pour vérifier qu’on y voit un produit de l’enseigne ; elle n’est pas conservée. Ton compte Instagram est enregistré pour retrouver ta story et te créditer tes points (une participation par achat). Les points sont crédités après vérification de la mention, et peuvent être refusés si la story est retirée ou ne mentionne pas l’enseigne.`,
+      `Pour participer, tu prends en photo ton ticket et ton achat dans l’application. Les photos sont analysées sur ton téléphone, sans être envoyées : seuls l’identifiant, la date, l’heure et le montant du ticket sont transmis à ${brand} pour vérifier ton achat auprès de la caisse. Ton compte Instagram est enregistré pour retrouver ta story et te créditer tes points (une participation par achat). Les points sont crédités après vérification de la mention, et peuvent être refusés si la story est retirée ou ne mentionne pas l’enseigne.`,
   },
   loyalty: {
     hello: (name: string) => `Salut ${name},`,
