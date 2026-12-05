@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { TICKET_PHOTO_MAX_AGE_DAYS } from '@splash360/contracts';
+import { cleanTicketId, isCalendarDate, MAX_TICKET_TOTAL_CENTS } from '@splash360/core';
 import type { VerifiableTicket } from '@splash360/db';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -51,30 +52,12 @@ export const manualTicketReader: TicketReader = {
   read: () => Promise.resolve(unreadable('manuel')),
 };
 
-/** Montant maximal plausible d'un ticket (10 000 €), en centimes. */
-const MAX_TOTAL_CENTS = 1_000_000;
+const MAX_TOTAL_CENTS = MAX_TICKET_TOTAL_CENTS;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Date du calendrier réelle (refuse 2026-02-30). */
-function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
-}
-
-/**
- * Identifiant lu → UUID strict en minuscules ; null sinon. Espaces et retours à la ligne (UUID
- * imprimé sur deux lignes) sont retirés. Si le résultat n'est pas un UUID, seules les confusions
- * de lecture O/o → 0 et I/l → 1 sont corrigées, et le résultat n'est gardé que s'il est un UUID.
- */
-export function cleanTicketId(raw: string): string | null {
-  const compact = raw.replace(/\s+/g, '');
-  const value = compact.toLowerCase();
-  if (UUID.test(value)) return value;
-  const fixed = compact.replace(/[Oo]/g, '0').replace(/[Il]/g, '1').toLowerCase();
-  return UUID.test(fixed) ? fixed : null;
-}
+/** Contrôles partagés avec la lecture sur le téléphone (lot 30, `@splash360/core`). */
+export { cleanTicketId, isCalendarDate };
 
 const ReadingSchema = z.object({
   readable: z.boolean(),

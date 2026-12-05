@@ -15,3 +15,5 @@ export * from './proximity';
 export * from './stock';
 export * from './catalog-rules';
 export * from './consents';
+export * from './photo-labels';
+export * from './ticket-text';
