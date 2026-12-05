@@ -24,16 +24,25 @@ export type StoryCheckResult = 'online' | 'removed';
 /**
  * Vérification du ticket (lot 20, ADR 0025) : `unverified` (QR ou numéro saisi, jamais vérifié),
  * `pending` (ticket photographié, rapprochement en attente), `verified` (vente encaissée trouvée),
- * `unpaid` (seule une vente annulée correspond), `not_found` (journée lue, aucune vente).
+ * `unpaid` (seule une vente annulée correspond), `not_found` (journée lue, aucune vente) ;
+ * lot 30 (ADR 0039) : `manual` (ticket illisible sur le téléphone, numéro et total tapés par le
+ * client, vérifié par l'équipe).
  */
-export type TicketCheck = 'unverified' | 'pending' | 'verified' | 'unpaid' | 'not_found';
+export type TicketCheck =
+  | 'unverified'
+  | 'pending'
+  | 'verified'
+  | 'unpaid'
+  | 'not_found'
+  | 'manual';
 /** Résultat définitif d'un rapprochement. */
-export type TicketCheckResult = Exclude<TicketCheck, 'unverified' | 'pending'>;
+export type TicketCheckResult = Exclude<TicketCheck, 'unverified' | 'pending' | 'manual'>;
 /** États qui interdisent tout crédit automatique des points. */
 export const TICKET_CHECKS_BLOCKING_CREDIT: readonly TicketCheck[] = [
   'pending',
   'not_found',
   'unpaid',
+  'manual',
 ];
 
 /**
@@ -93,6 +102,11 @@ export interface NewAmbassadorEntry {
   readonly needsReview?: boolean;
   /** Ticket identifié (photo ou QR de borne) : la participation attend le rapprochement. */
   readonly ticket?: VerifiableTicket | null;
+  /**
+   * Ticket saisi à la main avec son total (lot 30), sans identifiant de vente : la participation
+   * est « à vérifier » par l'équipe, jamais créditée automatiquement. Ignoré avec `ticket`.
+   */
+  readonly manualTotalCents?: number | null;
 }
 
 export type AmbassadorEventType =
@@ -123,6 +137,15 @@ export interface AmbassadorEvent extends Required<AmbassadorEventInput> {
 export type CreateEntryResult =
   | { readonly ok: true; readonly entry: AmbassadorEntry }
   | { readonly ok: false; readonly error: 'ticket_already_used' };
+
+/** État initial du ticket : identifié (à rapprocher), saisi avec son total, ou non vérifié. */
+function newTicketCheck(e: NewAmbassadorEntry): TicketCheck {
+  if (e.ticket) return 'pending';
+  return (e.manualTotalCents ?? null) !== null ? 'manual' : 'unverified';
+}
+
+const newTicketTotal = (e: NewAmbassadorEntry) =>
+  e.ticket ? e.ticket.totalCents : (e.manualTotalCents ?? null);
 
 /** Participation dont le contrôle ou le crédit est échu (tâche périodique). */
 export type DueAmbassadorEntry = AmbassadorEntry & { readonly splash360Id: string };
@@ -369,8 +392,8 @@ export function createPostgresAmbassadorStore(sql: Sql): AmbassadorStore {
           values (${e.tenantId}, ${e.memberId}, ${e.ticketRef}, ${e.ticketQr ?? null},
             ${e.instagramHandle}, ${e.bonusPoints}, ${e.photoVerdict ?? null},
             ${e.photoReason ?? null}, ${e.needsReview ?? false},
-            ${e.ticket ? 'pending' : 'unverified'}, ${e.ticket?.ticketId ?? null},
-            ${e.ticket?.date ?? null}, ${e.ticket?.time ?? null}, ${e.ticket?.totalCents ?? null})
+            ${newTicketCheck(e)}, ${e.ticket?.ticketId ?? null},
+            ${e.ticket?.date ?? null}, ${e.ticket?.time ?? null}, ${newTicketTotal(e)})
           on conflict (tenant_id, ticket_ref) do nothing
           returning *`;
         const r = rows[0];
@@ -641,11 +664,11 @@ export function createMemoryAmbassadorStore(
         photoVerdict: e.photoVerdict ?? null,
         photoReason: e.photoReason ?? null,
         needsReview: e.needsReview ?? false,
-        ticketCheck: e.ticket ? 'pending' : 'unverified',
+        ticketCheck: newTicketCheck(e),
         ticketId: e.ticket?.ticketId ?? null,
         ticketDate: e.ticket?.date ?? null,
         ticketTime: e.ticket?.time ?? null,
-        ticketTotalCents: e.ticket?.totalCents ?? null,
+        ticketTotalCents: newTicketTotal(e),
       };
       entries.push(entry);
       for (const ev of events) log(e.tenantId, entry.id, ev, entry.createdAt);

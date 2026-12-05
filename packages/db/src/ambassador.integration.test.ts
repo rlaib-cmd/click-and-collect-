@@ -252,6 +252,48 @@ describe.skipIf(!url)('AmbassadorStore Postgres (lots 15 et 17)', () => {
     expect(left.some((e) => [a.entry.id, b.entry.id, c.entry.id].includes(e.id))).toBe(false);
   });
 
+  it('ticket saisi à la main avec son total (lot 30) : à vérifier, jamais crédité automatiquement', async () => {
+    const created = await store.createEntry(
+      {
+        tenantId: BILLS,
+        memberId: 'membre-test',
+        ticketRef: `T${run}M1`,
+        instagramHandle: 'client.test',
+        bonusPoints: 50,
+        needsReview: true,
+        manualTotalCents: 1230,
+      },
+      [],
+    );
+    if (!created.ok) throw new Error('participation non créée');
+    expect(created.entry).toMatchObject({
+      ticketCheck: 'manual',
+      ticketId: null,
+      ticketDate: null,
+      ticketTotalCents: 1230,
+      needsReview: true,
+    });
+    const at = new Date();
+    const later = new Date(at.getTime() + 25 * 3600_000);
+    await store.markMention(BILLS, created.entry.id, {
+      at,
+      by: 'equipe@test',
+      checkDueAt: new Date(at.getTime() + 20 * 3600_000),
+      creditDueAt: new Date(at.getTime() + 24 * 3600_000),
+    });
+    await store.recordCheck(BILLS, created.entry.id, {
+      at: later,
+      result: 'online',
+      actor: 'système',
+    });
+    expect((await store.dueEntries(later, 500)).some((e) => e.id === created.entry.id)).toBe(
+      false,
+    );
+    expect((await store.pendingTicketChecks(500)).some((e) => e.id === created.entry.id)).toBe(
+      false,
+    );
+  });
+
   it('efface le membre : profil et participations en attente supprimés, décidées anonymisées', async () => {
     const member = `membre-${run}-efface`;
     await store.saveProfile(BILLS, member, 'compte.a.effacer');

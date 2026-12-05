@@ -74,3 +74,53 @@ describe('référence de ticket tirée du QR code', () => {
     expect(ticketQrSchema.safeParse('\u0000\u0001').success).toBe(false);
   });
 });
+
+describe('ambassadeur : ticket et photo reconnus sur le téléphone (lot 30)', () => {
+  const ID = '6F1C1C2E-0000-4000-8000-00000000000B';
+  const scan = { ticketId: ID, date: '2026-11-24', time: '12:41', totalCents: 1230 };
+  const base = { instagramHandle: 'moi' };
+  const ok = (body: Record<string, unknown>) =>
+    ambassadorEntryRequestSchema.safeParse({ ...base, ...body }).success;
+
+  it('accepte les champs lus sur le téléphone, identifiant en minuscules', () => {
+    const parsed = ambassadorEntryRequestSchema.parse({ ...base, ticketScan: scan });
+    expect(parsed.ticketScan).toEqual({ ...scan, ticketId: ID.toLowerCase() });
+  });
+
+  it('refuse des champs mal formés', () => {
+    for (const bad of [
+      { ...scan, ticketId: 'T2611-C1907-00457' },
+      { ...scan, date: '24/11/2026' },
+      { ...scan, time: '25:00' },
+      { ...scan, totalCents: -1 },
+      { ...scan, totalCents: 12.5 },
+      { ...scan, totalCents: 1_000_001 },
+    ])
+      expect(ok({ ticketScan: bad })).toBe(false);
+  });
+
+  it('un seul ticket ; montant tapé seulement avec un numéro tapé', () => {
+    expect(ok({ ticketScan: scan, ticketQr: 'x' })).toBe(false);
+    expect(ok({ ticketScan: scan, ticketPhoto: 'r1.x' })).toBe(false);
+    expect(
+      ambassadorEntryRequestSchema.parse({
+        ...base,
+        ticketRef: 'T2611-C1907-00457',
+        ticketTotalCents: 1230,
+      }),
+    ).toMatchObject({ ticketRef: 'T2611-C1907-00457', ticketTotalCents: 1230 });
+    expect(ok({ ticketScan: scan, ticketTotalCents: 1230 })).toBe(false);
+    expect(ok({ ticketRef: 'BB1', ticketQr: 'BB1', ticketTotalCents: 1230 })).toBe(false);
+    expect(ok({ ticketRef: 'BB1', ticketTotalCents: 0 })).toBe(false);
+  });
+
+  it('étiquettes de la photo : 1 à 10, confiance entre 0 et 1, pas avec un jeton', () => {
+    const photoOnDevice = { labels: [{ label: 'Food', confidence: 0.9 }] };
+    expect(ok({ ticketRef: 'BB1042', photoOnDevice })).toBe(true);
+    expect(ok({ ticketRef: 'BB1042', photoOnDevice: { labels: [] } })).toBe(false);
+    expect(
+      ok({ ticketRef: 'BB1042', photoOnDevice: { labels: [{ label: 'Food', confidence: 2 }] } }),
+    ).toBe(false);
+    expect(ok({ ticketRef: 'BB1042', photoOnDevice, photoCheck: 'p1.x' })).toBe(false);
+  });
+});

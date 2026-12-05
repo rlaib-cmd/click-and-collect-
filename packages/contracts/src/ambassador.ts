@@ -135,30 +135,101 @@ export const ambassadorConfigSchema = z.discriminatedUnion('enabled', [
 ]);
 export type AmbassadorConfig = z.infer<typeof ambassadorConfigSchema>;
 
+/** Montant maximal d'un ticket (10 000 €), en centimes. */
+const MAX_TICKET_CENTS = 1_000_000;
+
+/**
+ * Ticket lu sur le téléphone (lot 30, ADR 0039) : champs tirés du texte reconnu par le
+ * téléphone, jamais la photo. Donnée non sûre : le serveur la contrôle et vérifie la vente dans
+ * l'export Splash360 avant tout crédit (comme un ticket photographié, ADR 0025).
+ */
+export const ticketScanSchema = z.object({
+  /** `ticket_id` Splash360 (UUID). */
+  ticketId: z
+    .string()
+    .trim()
+    .regex(/^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/, {
+      message: 'Identifiant du ticket invalide',
+    })
+    .transform((v) => v.toLowerCase()),
+  /** Date du ticket (AAAA-MM-JJ). */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date du ticket invalide'),
+  /** Heure du ticket (HH:MM), si lue. */
+  time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure du ticket invalide')
+    .nullable(),
+  /** Total TTC lu, en centimes, si lu (indicatif : le rapprochement se fait par identifiant). */
+  totalCents: z.number().int().min(0).max(MAX_TICKET_CENTS).nullable(),
+});
+export type TicketScan = z.infer<typeof ticketScanSchema>;
+
+/**
+ * Photo de la story reconnue sur le téléphone (lot 30) : étiquettes retenues (nourriture ou
+ * boisson), jamais la photo. Donnée non sûre : le serveur refait le contrôle des étiquettes.
+ */
+export const photoOnDeviceSchema = z.object({
+  labels: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(60),
+        confidence: z.number().min(0).max(1),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+export type PhotoOnDevice = z.infer<typeof photoOnDeviceSchema>;
+
 /** POST /v1/tenants/{subdomain}/ambassador/entries (membre connecté). */
 export const ambassadorEntryRequestSchema = z
   .object({
-    /** Numéro saisi (ou déduit du QR) ; facultatif avec `ticketPhoto`, dont le serveur le déduit. */
+    /** Numéro saisi (ou déduit du QR) ; facultatif avec `ticketPhoto` ou `ticketScan`. */
     ticketRef: ticketRefSchema.optional(),
     /** Contenu brut du QR scanné : le serveur en déduit lui-même `ticketRef` (ticketRefFromQr). */
     ticketQr: ticketQrSchema.optional(),
     /**
      * Jeton de la photo du ticket (POST …/ambassador/ticket-photo, lot 20) : le serveur en déduit
-     * la référence du ticket et vérifie l'achat auprès de la caisse.
+     * la référence du ticket et vérifie l'achat auprès de la caisse. Anciennes versions seulement.
      */
     ticketPhoto: z.string().max(2200).optional(),
+    /** Ticket lu sur le téléphone (lot 30). */
+    ticketScan: ticketScanSchema.optional(),
+    /**
+     * Total tapé avec le numéro (lot 30) : ticket illisible sur le téléphone, saisi à la main ;
+     * la participation est vérifiée par l'équipe du restaurant avant tout crédit.
+     */
+    ticketTotalCents: z.number().int().min(1).max(MAX_TICKET_CENTS).optional(),
     instagramHandle: instagramHandleSchema,
     /** Jeton du verdict de la photo (POST …/ambassador/photo-check) ; absent = « à vérifier ». */
     photoCheck: z.string().max(2200).optional(),
+    /** Photo reconnue sur le téléphone (lot 30) ; absente = « à vérifier ». */
+    photoOnDevice: photoOnDeviceSchema.optional(),
   })
-  .refine((r) => !(r.ticketQr && r.ticketPhoto), {
-    message: 'Un seul ticket : scanné ou photographié',
-    path: ['ticketPhoto'],
+  .refine(
+    (r) => [r.ticketQr, r.ticketPhoto, r.ticketScan].filter((v) => v !== undefined).length <= 1,
+    {
+      message: 'Un seul ticket : scanné, photographié ou lu sur le téléphone',
+      path: ['ticketPhoto'],
+    },
+  )
+  .refine(
+    (r) =>
+      r.ticketTotalCents === undefined ||
+      (r.ticketRef !== undefined &&
+        r.ticketQr === undefined &&
+        r.ticketPhoto === undefined &&
+        r.ticketScan === undefined),
+    { message: 'Montant seulement avec un numéro tapé', path: ['ticketTotalCents'] },
+  )
+  .refine((r) => !(r.photoCheck !== undefined && r.photoOnDevice !== undefined), {
+    message: 'Une seule vérification de la photo',
+    path: ['photoOnDevice'],
   })
-  .refine((r) => r.ticketPhoto !== undefined || r.ticketRef !== undefined, {
-    message: 'Numéro de ticket invalide',
-    path: ['ticketRef'],
-  });
+  .refine(
+    (r) => r.ticketPhoto !== undefined || r.ticketScan !== undefined || r.ticketRef !== undefined,
+    { message: 'Numéro de ticket invalide', path: ['ticketRef'] },
+  );
 export type AmbassadorEntryRequest = z.input<typeof ambassadorEntryRequestSchema>;
 
 /**
@@ -177,6 +248,14 @@ export const ticketCheckSchema = z.enum([
   'not_found',
 ]);
 export type TicketCheckDto = z.infer<typeof ticketCheckSchema>;
+
+/**
+ * Back-office (lot 30, ADR 0039) : en plus, `manual` = ticket illisible sur le téléphone, numéro
+ * et total tapés par le client ; vérifié par l'équipe avant tout crédit. Côté client, il reste
+ * « unverified » (étape « à vérifier ») : les versions installées ne connaissent pas cet état.
+ */
+export const adminTicketCheckSchema = z.enum([...ticketCheckSchema.options, 'manual']);
+export type AdminTicketCheckDto = z.infer<typeof adminTicketCheckSchema>;
 
 /** Âge maximal d'un ticket photographié, en jours (journée de Paris). */
 export const TICKET_PHOTO_MAX_AGE_DAYS = 7;
@@ -332,7 +411,12 @@ export const adminAmbassadorEntrySchema = ambassadorEntrySchema.extend({
   checkResult: z.enum(['online', 'removed']).nullable(),
   photoReason: z.string().nullable(),
   needsReview: z.boolean(),
-  /** Ticket vérifiable (lot 20) : identifiant Splash360, et date, heure, total lus sur la photo. */
+  /** Vérification du ticket, avec la saisie à la main (lot 30). */
+  ticketCheck: adminTicketCheckSchema.default('unverified'),
+  /**
+   * Ticket vérifiable (lot 20) : identifiant Splash360, et date, heure, total lus sur la photo ou
+   * sur le téléphone ; total seul pour un ticket saisi à la main (lot 30).
+   */
   ticketId: z.string().nullable().default(null),
   ticketDate: z.string().nullable().default(null),
   ticketTime: z.string().nullable().default(null),
