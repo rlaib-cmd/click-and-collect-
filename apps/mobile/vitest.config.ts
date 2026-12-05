@@ -21,7 +21,7 @@ const svgWeb = join(
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'unit', include: ['src/**/*.test.ts'] } },
+      { test: { name: 'unit', include: ['src/**/*.test.ts', 'modules/**/*.test.ts'] } },
       {
         define: { __DEV__: 'false' },
         resolve: {

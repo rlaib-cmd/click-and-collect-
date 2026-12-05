@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["PhotoRecognitionModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.photorecognition.PhotoRecognitionModule"]
+  }
+}

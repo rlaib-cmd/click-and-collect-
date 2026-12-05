@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.photorecognition'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.photorecognition"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+// Lot 30 (ADR 0039) : ML Kit avec modèles embarqués (hors ligne, sans Google Play Services).
+// Versions à confirmer sur la page des versions de ML Kit avant le build (ADR 0039).
+dependencies {
+  implementation 'com.google.mlkit:image-labeling:17.0.9'
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+}
