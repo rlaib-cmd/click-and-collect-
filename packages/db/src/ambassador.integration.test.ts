@@ -286,9 +286,7 @@ describe.skipIf(!url)('AmbassadorStore Postgres (lots 15 et 17)', () => {
       result: 'online',
       actor: 'système',
     });
-    expect((await store.dueEntries(later, 500)).some((e) => e.id === created.entry.id)).toBe(
-      false,
-    );
+    expect((await store.dueEntries(later, 500)).some((e) => e.id === created.entry.id)).toBe(false);
     expect((await store.pendingTicketChecks(500)).some((e) => e.id === created.entry.id)).toBe(
       false,
     );

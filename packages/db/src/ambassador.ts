@@ -28,13 +28,7 @@ export type StoryCheckResult = 'online' | 'removed';
  * lot 30 (ADR 0039) : `manual` (ticket illisible sur le téléphone, numéro et total tapés par le
  * client, vérifié par l'équipe).
  */
-export type TicketCheck =
-  | 'unverified'
-  | 'pending'
-  | 'verified'
-  | 'unpaid'
-  | 'not_found'
-  | 'manual';
+export type TicketCheck = 'unverified' | 'pending' | 'verified' | 'unpaid' | 'not_found' | 'manual';
 /** Résultat définitif d'un rapprochement. */
 export type TicketCheckResult = Exclude<TicketCheck, 'unverified' | 'pending' | 'manual'>;
 /** États qui interdisent tout crédit automatique des points. */

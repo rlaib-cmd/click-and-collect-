@@ -58,9 +58,9 @@ TOTAL TTC 23,40 €`;
   });
 
   it('identifiant coupé sur deux lignes, ou sans traits d’union', () => {
-    expect(parseTicketText(`#22\n6f1c1c2e-0000-4000-\n8000-00000000000b\n24/11/2026`).ticketId).toBe(
-      ID,
-    );
+    expect(
+      parseTicketText(`#22\n6f1c1c2e-0000-4000-\n8000-00000000000b\n24/11/2026`).ticketId,
+    ).toBe(ID);
     expect(parseTicketText('6f1c1c2e 0000 4000 8000 00000000000b').ticketId).toBe(ID);
     expect(parseTicketText('6f1c1c2e000040008000 00000000000b').ticketId).toBe(ID);
   });

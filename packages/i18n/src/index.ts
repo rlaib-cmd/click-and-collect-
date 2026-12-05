@@ -520,7 +520,8 @@ export const fr = {
       ticketHint:
         'Prends ton ticket en photo, scanne son QR code ou tape son numéro et son montant : une story par ticket.',
       photo: 'Photographie ton burger',
-      photoHint: (brand: string) => `Montre bien ton produit ${brand} : c’est cette photo que tu partageras en story.`,
+      photoHint: (brand: string) =>
+        `Montre bien ton produit ${brand} : c’est cette photo que tu partageras en story.`,
       tag: (brand: string) => `Tague ${brand} en story`,
       tagHint: 'Dans Instagram, ajoute le sticker @Mention et choisis ce compte.',
       bonus: (points: number) => `+${points} points`,

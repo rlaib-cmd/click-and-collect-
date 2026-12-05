@@ -102,10 +102,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Date d'une ligne (« 25 nov. 2026 », « 25/11/2026 », « 25.11.26 », « 2026-11-25 ») ; null sinon. */
 function dateInLine(line: string): string | null {
-  const text = line
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+  const text = line.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const found: string[] = [];
   const named = /(?<!\d)(\d{1,2})(?:er)?\s*([a-z]{3,9})\.?\s*(\d{4})(?!\d)/.exec(text);
   if (named?.[1] && named[2] && named[3]) {
@@ -131,9 +128,9 @@ function timeInLine(line: string): string | null {
 /** Montants d'une ligne, en centimes (« 10,00 », « 1 234,50 », « 12.30 € »). */
 export function amountsInLine(line: string): number[] {
   const amounts: number[] = [];
-  const re = /(?<![\d,.])(\d{1,3}(?:[  .]\d{3})+|\d{1,6})\s?[,.]\s?(\d{2})(?![\d])/g;
+  const re = /(?<![\d,.])(\d{1,3}(?:[ \u00a0.]\d{3})+|\d{1,6})\s?[,.]\s?(\d{2})(?![\d])/g;
   for (const m of line.matchAll(re)) {
-    const euros = Number((m[1] ?? '').replace(/[  .]/g, ''));
+    const euros = Number((m[1] ?? '').replace(/[ \u00a0.]/g, ''));
     const value = euros * 100 + Number(m[2]);
     if (value <= MAX_TICKET_TOTAL_CENTS) amounts.push(value);
   }
@@ -146,12 +143,7 @@ const PAYMENT_LINE = /\b(reglement|cb|carte|especes|paiement)\b/;
 
 /** Total TTC : ligne « TOTAL (TTC) » (montant sur la ligne ou la suivante), sinon le règlement. */
 function findTotal(lines: readonly string[]): number | null {
-  const plain = lines.map((l) =>
-    l
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase(),
-  );
+  const plain = lines.map((l) => l.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase());
   const amountAt = (i: number) =>
     amountsInLine(lines[i] ?? '').at(-1) ?? amountsInLine(lines[i + 1] ?? '')[0] ?? null;
   const totals = plain
